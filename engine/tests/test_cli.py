@@ -21,3 +21,21 @@ def test_cli_text_and_file(tmp_path, capsys, monkeypatch):
     (tmp_path / "note.txt").unlink()
     main(["extract", "stego2.png", "-p", "pw"])
     assert (tmp_path / "note.txt").read_bytes() == b"file body"
+
+
+def test_cli_robust_jpeg(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    image_io.save("cover.png", make_image(320, 320))
+    main(["embed", "cover.png", "stego.jpg", "-m", "survives jpeg", "--mode", "robust", "-p", "pw"])
+    capsys.readouterr()
+    main(["extract", "stego.jpg", "-p", "pw"])
+    assert capsys.readouterr().out.strip() == "survives jpeg"
+
+
+def test_cli_refuses_jpeg_for_lossless_mode(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.chdir(tmp_path)
+    image_io.save("cover.png", make_image())
+    with pytest.raises(SystemExit):
+        main(["embed", "cover.png", "stego.jpg", "-m", "x", "-p", "pw"])

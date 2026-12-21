@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import qim
 from .base import Mode
 
 WEIGHTS = np.array([0.299, 0.587, 0.114])
@@ -24,17 +25,11 @@ def luma(rgb: np.ndarray) -> np.ndarray:
 
 
 def decide(y: np.ndarray) -> np.ndarray:
-    half = STEP / 2
-    d0 = np.abs(((y + half) % STEP) - half)  # distance to k*STEP
-    d1 = np.abs((y % STEP) - half)  # distance to k*STEP + STEP/2
-    return (d1 < d0).astype(np.uint8)
+    return qim.decide(y, STEP)
 
 
 def _target(y: np.ndarray, bits: np.ndarray) -> np.ndarray:
-    offset = bits * (STEP / 2)
-    t = np.round((y - offset) / STEP) * STEP + offset
-    t = np.where(t < 0, t + STEP, t)
-    return np.where(t > 255, t - STEP, t)
+    return qim.target(y, bits, STEP, 0, 255)
 
 
 def _fix_pixel(px: np.ndarray, target: float, bit: int) -> np.ndarray:

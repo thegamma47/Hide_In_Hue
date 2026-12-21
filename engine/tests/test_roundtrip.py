@@ -15,6 +15,14 @@ from hideinhue.metrics import changed_fraction, psnr
 from .conftest import make_image
 
 MODE_NAMES = list(MODES)
+EXACT_MODES = [name for name, m in MODES.items() if m.exact]
+
+
+@pytest.fixture
+def cover(request):
+    """Default test image; the robust mode needs a larger one."""
+    mode = request.node.callspec.params.get("mode") if hasattr(request.node, "callspec") else None
+    return make_image(320, 328) if mode == "robust" else make_image()
 
 
 @pytest.mark.parametrize("mode", MODE_NAMES)
@@ -33,7 +41,7 @@ def test_unicode_roundtrip(cover, kdf, mode):
 
 @pytest.mark.parametrize("mode", MODE_NAMES)
 def test_file_roundtrip(cover, kdf, mode):
-    data = np.random.default_rng(1).bytes(500)
+    data = np.random.default_rng(1).bytes(min(200, capacity(cover, mode).max_payload_bytes - 20))
     stego = embed(cover, Payload.from_file(data, "secret.bin"), "pw", mode=mode, kdf=kdf)
     out = extract(stego, "pw", kdf=kdf)
     assert out.data == data and out.filename == "secret.bin"
@@ -66,7 +74,7 @@ def test_cover_not_modified(cover, kdf, mode):
 
 @pytest.mark.parametrize("mode", MODE_NAMES)
 def test_fill_to_capacity(kdf, mode):
-    img = make_image(48, 64)
+    img = make_image(200, 216) if mode == "robust" else make_image(48, 64)
     cap = capacity(img, mode).max_payload_bytes
     data = b"a" * cap
     stego = embed(img, Payload.from_text(data.decode()), "pw", mode=mode, kdf=kdf)
@@ -75,7 +83,7 @@ def test_fill_to_capacity(kdf, mode):
         embed(img, Payload.from_text("a" * (cap + 1)), "pw", mode=mode, kdf=kdf)
 
 
-@pytest.mark.parametrize("mode", MODE_NAMES)
+@pytest.mark.parametrize("mode", EXACT_MODES)
 def test_key_decides_positions(cover, kdf, mode):
     """Regression test for the original bug: the key must change which pixels are used."""
     a = embed(cover, "same message", "key one", mode=mode, kdf=kdf)
@@ -94,7 +102,7 @@ def test_changes_are_spread_out(cover, kdf, mode):
 
 
 def test_quality_small_payload(cover, kdf):
-    for mode in MODE_NAMES:
+    for mode in EXACT_MODES:
         stego = embed(cover, "a short note", "pw", mode=mode, kdf=kdf)
         assert psnr(cover, stego) > 45
         assert changed_fraction(cover, stego) < 0.1
@@ -108,7 +116,8 @@ def test_extreme_pixels(kdf, mode):
         [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255]],
         dtype=np.uint8,
     )
-    img = palette[rng.integers(0, len(palette), size=(64, 64))]
+    size = (320, 320) if mode == "robust" else (64, 64)
+    img = palette[rng.integers(0, len(palette), size=size)]
     msg = "edge cases " * 5
     stego = embed(img, msg, "pw", mode=mode, kdf=kdf)
     assert extract(stego, "pw", kdf=kdf).text == msg

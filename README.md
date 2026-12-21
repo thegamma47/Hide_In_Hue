@@ -11,10 +11,10 @@ measurement, and grows into a research project and a web app.
 
 | Folder | What | Status |
 | --- | --- | --- |
-| [`engine/`](engine/) | Python library and CLI: encryption, framing, embedding modes, metrics | Phase 2 in progress |
+| [`engine/`](engine/) | Python library and CLI: encryption, framing, embedding modes, metrics | `lsbm`, `qim`, `robust` modes |
 | `api/` | FastAPI backend: users, inbox, background jobs | Planned (phase 4) |
 | `web/` | React frontend | Planned (phase 4) |
-| `research/` | Notebooks, benchmarks, steganalysis | Planned (phases 3 and 5) |
+| [`research/`](research/) | Test bench: quality, capacity and robustness of every mode | Bench done; steganalysis in phase 5 |
 
 ## Quick start
 
@@ -29,9 +29,9 @@ hideinhue extract stego.png
 ## Roadmap
 
 1. Scope and setup
-2. **Engine core:** encryption, error correction, keyed shuffle, `lsbm` and `qim` modes ← now
-3. Robust mode (JPEG DCT domain) and the test bench
-4. Web app v1
+2. ~~Engine core: encryption, error correction, keyed shuffle, `lsbm` and `qim` modes~~ done
+3. ~~Robust mode (JPEG DCT domain) and the test bench~~ done
+4. **Web app v1** ← next
 5. Research experiments: adaptive embedding, steganalysis
 6. End-to-end browser mode, deployment, write-up
 

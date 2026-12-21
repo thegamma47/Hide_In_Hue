@@ -12,6 +12,8 @@ class Mode(ABC):
     name: str
     description: str
     default_nsym: int  # Reed-Solomon parity bytes per block for the body
+    repeat: int = 1  # carriers per stream bit (majority vote when > 1)
+    exact: bool = True  # True: every carrier reads back exactly after writing
 
     @abstractmethod
     def n_carriers(self, image: np.ndarray) -> int: ...

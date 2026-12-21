@@ -61,13 +61,48 @@ def capacity(image: np.ndarray, mode: str = "lsbm", body_nsym: int | None = None
     m = get_mode(mode)
     nsym = m.default_nsym if body_nsym is None else body_nsym
     carriers = m.n_carriers(image)
-    body_bytes = max(0, (carriers - HEADER_BITS) // 8)
+    body_bytes = max(0, (carriers // m.repeat - HEADER_BITS) // 8)
     ct_len = rs_max_data_len(body_bytes, nsym)
     payload = max(0, ct_len - crypto.TAG_LEN - 2)  # GCM tag + envelope kind/name_len
     return Capacity(m.name, carriers, image.shape[0] * image.shape[1], payload)
 
 
-def embed(
+@dataclass(frozen=True)
+class EmbedInfo:
+    """Details of one embedding, for measurement (see ``read_carriers``)."""
+
+    mode: str
+    stream_bytes: int  # header + body after error correction
+    carriers_used: int  # stream bits x repeat
+
+
+def _read_stream(image: np.ndarray, m: Mode, idx: np.ndarray) -> np.ndarray:
+    """Read stream bits, majority-voting over each bit's repeated carriers."""
+    raw = m.read(image, idx)
+    if m.repeat == 1:
+        return raw
+    votes = raw.reshape(-1, m.repeat).sum(axis=1, dtype=np.int32)
+    return (votes * 2 > m.repeat).astype(np.uint8)
+
+
+def _decode(image: np.ndarray, m: Mode, order: np.ndarray) -> tuple[Header, bytes]:
+    """Read and error-correct the header and ciphertext along ``order``."""
+    r = m.repeat
+    if len(order) < HEADER_BITS * r:
+        raise FramingError("Image too small.")
+    raw_header = bits_to_bytes(_read_stream(image, m, order[: HEADER_BITS * r]))
+    header = Header.unpack(rs_decode(raw_header, HEADER_NSYM))
+    if header.mode != m.mode_id:
+        raise FramingError("Mode mismatch.")
+    body_len = rs_encoded_len(header.ct_len, header.body_nsym)
+    end = (HEADER_BITS + body_len * 8) * r
+    if end > len(order):
+        raise FramingError("Declared length exceeds image.")
+    body = rs_decode(bits_to_bytes(_read_stream(image, m, order[HEADER_BITS * r : end])), header.body_nsym)
+    return header, body
+
+
+def embed_with_info(
     cover: np.ndarray,
     payload: Payload | str | bytes,
     passphrase: str,
@@ -75,11 +110,8 @@ def embed(
     *,
     body_nsym: int | None = None,
     kdf: crypto.KdfParams = crypto.DEFAULT_KDF,
-) -> np.ndarray:
-    """Encrypt ``payload`` and hide it in a copy of ``cover``. Returns the stego image.
-
-    Save the result losslessly (PNG). The receiver needs only the passphrase.
-    """
+) -> tuple[np.ndarray, EmbedInfo]:
+    """Like ``embed``, and also returns an ``EmbedInfo``."""
     image = np.array(_check_image(cover), dtype=np.uint8, copy=True, order="C")
     if isinstance(payload, str):
         payload = Payload.from_text(payload)
@@ -98,9 +130,9 @@ def embed(
     nonce, ciphertext = crypto.encrypt(plaintext, key, header.aad())
     header = Header(mode=m.mode_id, body_nsym=nsym, salt=salt, nonce=nonce, ct_len=len(ciphertext))
 
-    # Frame and error-correct.
+    # Frame, error-correct, repeat.
     stream = rs_encode(header.pack(), HEADER_NSYM) + rs_encode(ciphertext, nsym)
-    bits = bytes_to_bits(stream)
+    bits = np.repeat(bytes_to_bits(stream), m.repeat)
 
     n = m.n_carriers(image)
     if len(bits) > n:
@@ -112,31 +144,50 @@ def embed(
 
     # Choose carriers with the key and write.
     seed = crypto.derive_position_seed(passphrase, kdf)
-    idx = carrier_order(seed, n, m.mode_id)[: len(bits)]
+    order = carrier_order(seed, n, m.mode_id)
+    idx = order[: len(bits)]
     m.write(image, idx, bits, np.random.default_rng())
 
-    if not np.array_equal(m.read(image, idx), bits):
+    # Verify. Lossless modes must be exact; robust modes must decode.
+    if m.exact:
+        ok = np.array_equal(m.read(image, idx), bits)
+    else:
+        try:
+            ok = _decode(image, m, order) == (header, ciphertext)
+        except FramingError:
+            ok = False
+    if not ok:
         raise EmbedError("Verification after embedding failed.")
-    return image
+    return image, EmbedInfo(m.name, len(stream), len(bits))
 
 
-def _try_mode(image: np.ndarray, m: Mode, seed: bytes, passphrase: str, kdf: crypto.KdfParams) -> Payload:
-    n = m.n_carriers(image)
-    if n < HEADER_BITS:
-        raise FramingError("Image too small.")
-    order = carrier_order(seed, n, m.mode_id)
-    raw_header = bits_to_bytes(m.read(image, order[:HEADER_BITS]))
-    header = Header.unpack(rs_decode(raw_header, HEADER_NSYM))
-    if header.mode != m.mode_id:
-        raise FramingError("Mode mismatch.")
-    body_len = rs_encoded_len(header.ct_len, header.body_nsym)
-    end = HEADER_BITS + body_len * 8
-    if end > n:
-        raise FramingError("Declared length exceeds image.")
-    body = rs_decode(bits_to_bytes(m.read(image, order[HEADER_BITS:end])), header.body_nsym)
-    key = crypto.derive_encryption_key(passphrase, header.salt, kdf)
-    plaintext = crypto.decrypt(body, key, header.nonce, header.aad())
-    return Payload.unpack(plaintext)
+def embed(
+    cover: np.ndarray,
+    payload: Payload | str | bytes,
+    passphrase: str,
+    mode: str = "lsbm",
+    *,
+    body_nsym: int | None = None,
+    kdf: crypto.KdfParams = crypto.DEFAULT_KDF,
+) -> np.ndarray:
+    """Encrypt ``payload`` and hide it in a copy of ``cover``. Returns the stego image.
+
+    Save lossless modes as PNG. The receiver needs only the passphrase.
+    """
+    return embed_with_info(cover, payload, passphrase, mode, body_nsym=body_nsym, kdf=kdf)[0]
+
+
+def read_carriers(
+    image: np.ndarray, passphrase: str, mode: str, count: int, *, kdf: crypto.KdfParams = crypto.DEFAULT_KDF
+) -> np.ndarray:
+    """Raw bits of the first ``count`` carriers in key order, before voting or error correction.
+
+    Compare a clean stego image with an attacked copy to get the raw bit error rate.
+    """
+    image = np.ascontiguousarray(_check_image(image))
+    m = get_mode(mode)
+    seed = crypto.derive_position_seed(passphrase, kdf)
+    return m.read(image, carrier_order(seed, m.n_carriers(image), m.mode_id)[:count])
 
 
 def extract(
@@ -155,7 +206,9 @@ def extract(
     modes = [get_mode(mode)] if mode else list(MODES.values())
     for m in modes:
         try:
-            return _try_mode(image, m, seed, passphrase, kdf)
+            header, ciphertext = _decode(image, m, carrier_order(seed, m.n_carriers(image), m.mode_id))
+            key = crypto.derive_encryption_key(passphrase, header.salt, kdf)
+            return Payload.unpack(crypto.decrypt(ciphertext, key, header.nonce, header.aad()))
         except (FramingError, crypto.DecryptionError):
             continue
     raise ExtractError("No hidden data found, or the passphrase is wrong.")
@@ -164,11 +217,14 @@ def extract(
 __all__ = [
     "MODES_BY_ID",
     "Capacity",
+    "EmbedInfo",
     "CapacityError",
     "EmbedError",
     "ExtractError",
     "Payload",
     "capacity",
     "embed",
+    "embed_with_info",
     "extract",
+    "read_carriers",
 ]

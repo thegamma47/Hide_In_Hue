@@ -4,10 +4,11 @@ can read or write one bit per carrier."""
 from __future__ import annotations
 
 from .base import Mode
+from .dct_qim import DctQim
 from .lsbm import LsbMatching
 from .luma_qim import LumaQim
 
-MODES: dict[str, Mode] = {m.name: m for m in (LsbMatching(), LumaQim())}
+MODES: dict[str, Mode] = {m.name: m for m in (LsbMatching(), LumaQim(), DctQim())}
 MODES_BY_ID: dict[int, Mode] = {m.mode_id: m for m in MODES.values()}
 
 

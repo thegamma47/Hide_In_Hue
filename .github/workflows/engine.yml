@@ -2,9 +2,9 @@ name: engine
 
 on:
   push:
-    paths: ["engine/**", ".github/workflows/engine.yml"]
+    paths: ["engine/**", "research/**", ".github/workflows/engine.yml"]
   pull_request:
-    paths: ["engine/**", ".github/workflows/engine.yml"]
+    paths: ["engine/**", "research/**", ".github/workflows/engine.yml"]
 
 jobs:
   test:
@@ -22,3 +22,16 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
       - run: pytest -q
+
+  bench-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "engine[metrics]"
+      - name: Robust mode survives JPEG 75 on the sample photos
+        run: |
+          python research/bench/run_bench.py --modes robust --payloads 0.5 --attacks none jpeg75 --out /tmp/bench
+          grep -q "| robust | 50% | .* | 8/8 | 8/8 |" /tmp/bench/summary.md

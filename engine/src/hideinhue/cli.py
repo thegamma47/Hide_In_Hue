@@ -47,7 +47,10 @@ def _cmd_embed(args):
         stego = embed(cover, payload, _passphrase(args, confirm=True), mode=args.mode)
     except CapacityError as exc:
         sys.exit(str(exc))
-    image_io.save(args.output, stego)
+    try:
+        image_io.save(args.output, stego, allow_jpeg=args.mode == "robust", quality=args.quality)
+    except ValueError as exc:
+        sys.exit(str(exc))
     print(f"Saved {args.output}  (mode {args.mode}, PSNR {metrics.psnr(cover, stego):.1f} dB)")
 
 
@@ -85,7 +88,13 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("output", help="stego image to write (PNG)")
     e.add_argument("-m", "--message", help="text message to hide")
     e.add_argument("-f", "--file", help="file to hide")
-    e.add_argument("--mode", choices=list(MODES), default="lsbm")
+    e.add_argument(
+        "--mode",
+        choices=list(MODES),
+        default="lsbm",
+        help="lsbm (most capacity), qim, or robust (survives JPEG; may be saved as .jpg)",
+    )
+    e.add_argument("--quality", type=int, default=95, help="JPEG quality when saving robust output as .jpg")
     add_pass(e)
     e.set_defaults(func=_cmd_embed)
 
