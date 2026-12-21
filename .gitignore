@@ -20,3 +20,9 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+
+# App data
+*.db
+api/data/
+data/
+web/dist/

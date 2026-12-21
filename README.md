@@ -12,16 +12,32 @@ measurement, and grows into a research project and a web app.
 | Folder | What | Status |
 | --- | --- | --- |
 | [`engine/`](engine/) | Python library and CLI: encryption, framing, embedding modes, metrics | `lsbm`, `qim`, `robust` modes |
-| `api/` | FastAPI backend: users, inbox, background jobs | Planned (phase 4) |
-| `web/` | React frontend | Planned (phase 4) |
+| [`api/`](api/) | FastAPI backend: accounts, inbox, sending and opening messages | v1 |
+| [`web/`](web/) | React frontend | v1 |
 | [`research/`](research/) | Test bench: quality, capacity and robustness of every mode | Bench done; steganalysis in phase 5 |
 
 ## Quick start
 
+Run the whole app with Docker:
+
 ```bash
-cd engine
-pip install -e ".[dev]"
-pytest -q
+cp .env.example .env     # set HIH_SECRET_KEY and POSTGRES_PASSWORD
+docker compose up --build
+```
+
+Then open http://localhost:8000.
+
+Or develop each part on its own:
+
+```bash
+pip install -e "engine[dev]" -e "api[dev]"
+uvicorn hideinhue_api.main:app --reload --port 8000     # API
+cd web && npm install && npm run dev                    # web app on :5173
+```
+
+The engine also works on its own from the command line:
+
+```bash
 hideinhue embed photo.jpg stego.png -m "hello"
 hideinhue extract stego.png
 ```
@@ -31,11 +47,13 @@ hideinhue extract stego.png
 1. Scope and setup
 2. ~~Engine core: encryption, error correction, keyed shuffle, `lsbm` and `qim` modes~~ done
 3. ~~Robust mode (JPEG DCT domain) and the test bench~~ done
-4. **Web app v1** ← next
-5. Research experiments: adaptive embedding, steganalysis
+4. ~~Web app v1~~ done
+5. **Research experiments: adaptive embedding, steganalysis** ← next
 6. End-to-end browser mode, deployment, write-up
 
 ## Security notes
 
 - Never commit secrets: use a `.env` file (ignored by git).
+- The server stores stego images and metadata only. In v1 it sees the message and passphrase in memory
+  while hiding or opening; v2 moves that into the browser.
 - The message is protected by AES-256-GCM, not by hiding alone; choose a long passphrase.

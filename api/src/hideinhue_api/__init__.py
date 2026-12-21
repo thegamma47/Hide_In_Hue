@@ -1,0 +1,1 @@
+"""HideInHue web API."""

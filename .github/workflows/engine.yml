@@ -5,6 +5,7 @@ on:
     paths: ["engine/**", "research/**", ".github/workflows/engine.yml"]
   pull_request:
     paths: ["engine/**", "research/**", ".github/workflows/engine.yml"]
+  workflow_dispatch:
 
 jobs:
   test:

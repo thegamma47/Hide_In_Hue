@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from hideinhue import CapacityError, ExtractError, Payload, embed, extract
+from hideinhue.metrics import psnr, ssim
+
+from ..config import get_settings
+from ..db import get_db
+from ..deps import current_user, kdf, rate_limit
+from ..images import load_png, read_upload, to_png
+from ..models import Message, User
+from ..payloads import payload_out
+from ..schemas import MessageOut, PassphraseIn, PayloadOut
+from ..storage import get_storage
+
+router = APIRouter(prefix="/api/messages", tags=["messages"])
+
+MAX_FILE_BYTES = 5 * 1024 * 1024
+
+
+def _own(db: Session, message_id: str, user: User) -> Message:
+    """The message, if the user sent or received it. Otherwise 404, so ids leak nothing."""
+    msg = db.get(Message, message_id)
+    if msg is None or user.id not in (msg.sender_id, msg.recipient_id):
+        raise HTTPException(404, "Message not found.")
+    return msg
+
+
+@router.post("", response_model=MessageOut, status_code=201)
+async def send_message(
+    cover: Annotated[UploadFile, File(description="Cover image")],
+    recipient_email: Annotated[str, Form()],
+    passphrase: Annotated[str, Form(min_length=8, max_length=500)],
+    mode: Annotated[Literal["lsbm", "qim", "robust"], Form()] = "lsbm",
+    text: Annotated[str | None, Form(max_length=100_000)] = None,
+    file: Annotated[UploadFile | None, File(description="File to hide instead of text")] = None,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Encrypt and hide a message, then deliver the stego image to the recipient.
+
+    The passphrase and plaintext are used in memory only and never stored or logged.
+    The recipient needs the passphrase, shared with them some other way.
+    """
+    if (text is None or text == "") == (file is None):
+        raise HTTPException(422, "Send either text or a file.")
+    recipient = db.scalar(select(User).where(User.email == recipient_email.strip().lower()))
+    if recipient is None or not recipient.is_active:
+        raise HTTPException(404, "No user with that email.")
+    if recipient.id == user.id:
+        raise HTTPException(422, "You cannot send a message to yourself.")
+
+    image = await read_upload(cover)
+    if file is not None:
+        data = await file.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise HTTPException(413, "Files over 5 MB are not supported.")
+        payload = Payload.from_file(data, (file.filename or "file.bin")[-120:])
+    else:
+        payload = Payload.from_text(text)
+
+    try:
+        stego = await run_in_threadpool(embed, image, payload, passphrase, mode, kdf=kdf())
+    except CapacityError as exc:
+        raise HTTPException(413, str(exc)) from None
+
+    png = to_png(stego)
+    key = f"{uuid.uuid4()}.png"
+    get_storage().put(key, png)
+    msg = Message(
+        sender_id=user.id,
+        recipient_id=recipient.id,
+        mode=mode,
+        storage_key=key,
+        width=stego.shape[1],
+        height=stego.shape[0],
+        size_bytes=len(png),
+        psnr_db=round(min(psnr(image, stego), 99.0), 2),
+        ssim=round(ssim(image, stego), 5),
+    )
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return msg
+
+
+@router.get("/inbox", response_model=list[MessageOut])
+def inbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    q = select(Message).where(Message.recipient_id == user.id).order_by(Message.created_at.desc())
+    return db.scalars(q).all()
+
+
+@router.get("/sent", response_model=list[MessageOut])
+def sent(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    q = select(Message).where(Message.sender_id == user.id).order_by(Message.created_at.desc())
+    return db.scalars(q).all()
+
+
+@router.get("/{message_id}", response_model=MessageOut)
+def get_message(message_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _own(db, message_id, user)
+
+
+@router.get("/{message_id}/image")
+def get_image(message_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    msg = _own(db, message_id, user)
+    return Response(
+        get_storage().get(msg.storage_key),
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="hideinhue-{msg.id[:8]}.png"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.post("/{message_id}/extract", response_model=PayloadOut)
+async def extract_message(
+    message_id: str,
+    body: PassphraseIn,
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    msg = _own(db, message_id, user)
+    rate_limit(request, "extract", get_settings().extract_attempts_per_minute, user.id)
+    image = load_png(get_storage().get(msg.storage_key))
+    try:
+        payload = await run_in_threadpool(extract, image, body.passphrase, msg.mode, kdf=kdf())
+    except ExtractError:
+        raise HTTPException(400, "Wrong passphrase.") from None
+    if user.id == msg.recipient_id and msg.opened_at is None:
+        msg.opened_at = datetime.now(timezone.utc)
+        db.commit()
+    return payload_out(payload)
+
+
+@router.delete("/{message_id}", status_code=204)
+def delete_message(message_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    msg = _own(db, message_id, user)
+    get_storage().delete(msg.storage_key)
+    db.delete(msg)
+    db.commit()
+
