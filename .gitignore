@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Node (for the web app later)
+node_modules/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
