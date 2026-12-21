@@ -12,9 +12,11 @@ measurement, and grows into a research project and a web app.
 | Folder | What | Status |
 | --- | --- | --- |
 | [`engine/`](engine/) | Python library and CLI: encryption, framing, embedding modes, metrics | `lsbm`, `stealth`, `qim`, `robust` modes |
-| [`api/`](api/) | FastAPI backend: accounts, inbox, sending and opening messages | v1 |
-| [`web/`](web/) | React frontend | v1 |
+| [`api/`](api/) | FastAPI backend: accounts, inbox, delivering pictures | v2: never receives passphrases |
+| [`web/`](web/) | React frontend with a TypeScript port of the engine that runs in the browser | v2 |
 | [`research/`](research/) | Robustness bench and steganalysis (RS, chi-square, SPAM classifier) | Results for every mode |
+| [`deploy/`](deploy/) | Production setup: PostgreSQL, the app, Caddy for HTTPS | Tested locally end to end |
+| [`docs/`](docs/) | [Project report](docs/report.md) and [deployment guide](docs/deploy.md) | |
 
 ## Quick start
 
@@ -25,7 +27,8 @@ cp .env.example .env     # set HIH_SECRET_KEY and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-Then open http://localhost:8000.
+Then open http://localhost:8000. To put it on a server with HTTPS, follow
+[docs/deploy.md](docs/deploy.md).
 
 Or develop each part on its own:
 
@@ -49,11 +52,16 @@ hideinhue extract stego.png
 3. ~~Robust mode (JPEG DCT domain) and the test bench~~ done
 4. ~~Web app v1~~ done
 5. ~~Research experiments: adaptive embedding (stealth mode), steganalysis~~ done
-6. **End-to-end browser mode, deployment, write-up** ← next
+6. ~~End-to-end browser mode, deployment, write-up~~ done
+
+Next ideas are in the report's [limitations and future work](docs/report.md#8-limitations-and-future-work):
+surviving crops and resizing, stronger detectors (SRM, SRNet) on standard datasets, and a JPEG-domain
+adaptive mode.
 
 ## Security notes
 
 - Never commit secrets: use a `.env` file (ignored by git).
-- The server stores stego images and metadata only. In v1 it sees the message and passphrase in memory
-  while hiding or opening; v2 moves that into the browser.
+- Messages are encrypted and hidden in the browser. The server stores finished pictures and metadata
+  (who sent what to whom, and when) and never receives a message or passphrase.
+- `/local` hides and opens pictures without an account, with nothing uploaded.
 - The message is protected by AES-256-GCM, not by hiding alone; choose a long passphrase.

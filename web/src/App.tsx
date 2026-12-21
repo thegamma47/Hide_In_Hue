@@ -1,9 +1,10 @@
-import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api";
 import { useAuth } from "./auth";
 import { Logo } from "./components/Logo";
 import { Admin } from "./pages/Admin";
 import { Compose } from "./pages/Compose";
+import { Local } from "./pages/Local";
 import { Login } from "./pages/Login";
 import { MessageList } from "./pages/MessageList";
 import { MessageView } from "./pages/MessageView";
@@ -12,12 +13,21 @@ import { OpenImage } from "./pages/OpenImage";
 export function App() {
   const { user, loading, setUser } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   if (loading) return <div className="boot" aria-busy="true" />;
   if (!user) {
     return (
       <Routes>
+        <Route path="/local/*" element={<Local signedIn={false} />} />
         <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
+  if (pathname.startsWith("/local")) {
+    return (
+      <Routes>
+        <Route path="/local/*" element={<Local signedIn />} />
       </Routes>
     );
   }

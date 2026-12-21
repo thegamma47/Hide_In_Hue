@@ -13,7 +13,7 @@ from .config import get_settings
 ALLOWED_FORMATS = {"PNG", "JPEG", "BMP", "TIFF", "WEBP"}
 
 
-async def read_upload(file: UploadFile) -> np.ndarray:
+async def read_upload(file: UploadFile, formats: set[str] = ALLOWED_FORMATS) -> np.ndarray:
     """Read an uploaded image into an RGB array, checking size and content, not the file name."""
     s = get_settings()
     limit = s.max_upload_mb * 1024 * 1024
@@ -22,8 +22,9 @@ async def read_upload(file: UploadFile) -> np.ndarray:
         raise HTTPException(413, f"Image is larger than {s.max_upload_mb} MB.")
     try:
         with Image.open(io.BytesIO(data)) as img:
-            if img.format not in ALLOWED_FORMATS:
-                raise HTTPException(415, "Upload a PNG, JPEG, BMP, TIFF or WebP image.")
+            if img.format not in formats:
+                names = "a PNG" if formats == {"PNG"} else "a PNG, JPEG, BMP, TIFF or WebP"
+                raise HTTPException(415, f"Upload {names} image.")
             if img.width * img.height > s.max_megapixels * 1e6:
                 raise HTTPException(413, f"Image is larger than {s.max_megapixels:g} megapixels.")
             img.load()

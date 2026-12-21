@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from hideinhue import MODES, ExtractError, capacity, extract
 
 from ..config import get_settings
-from ..deps import current_user, kdf, rate_limit
+from ..deps import current_user, kdf, rate_limit, server_side_hiding
 from ..images import read_upload
 from ..models import User
 from ..payloads import payload_out
@@ -35,7 +35,7 @@ async def image_capacity(image: Annotated[UploadFile, File()], user: User = Depe
     return CapacityOut(width=img.shape[1], height=img.shape[0], modes=modes)
 
 
-@router.post("/extract", response_model=PayloadOut)
+@router.post("/extract", response_model=PayloadOut, dependencies=[Depends(server_side_hiding)])
 async def extract_upload(
     request: Request,
     image: Annotated[UploadFile, File()],

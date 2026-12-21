@@ -15,15 +15,6 @@ export type Message = {
   created_at: string;
   opened_at: string | null;
 };
-export type ModeCapacity = { mode: Mode; description: string; max_payload_bytes: number; survives_jpeg: boolean };
-export type Capacity = { width: number; height: number; modes: ModeCapacity[] };
-export type Payload = {
-  kind: "text" | "file";
-  text: string | null;
-  filename: string | null;
-  data_base64: string | null;
-  size_bytes: number;
-};
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -63,21 +54,23 @@ export const api = {
   sent: () => request<Message[]>("/api/messages/sent"),
   message: (id: string) => request<Message>(`/api/messages/${id}`),
   imageUrl: (id: string) => `/api/messages/${id}/image`,
-  send: (form: FormData) => request<Message>("/api/messages", { method: "POST", body: form }),
-  extract: (id: string, passphrase: string) => request<Payload>(`/api/messages/${id}/extract`, json({ passphrase })),
+  image: async (id: string) => {
+    const res = await fetch(`/api/messages/${id}/image`, { credentials: "same-origin" });
+    if (!res.ok) throw new ApiError(res.status, "Could not load the picture.");
+    return res.blob();
+  },
+  /** Deliver a picture the browser has already hidden an encrypted message in. */
+  upload: (png: Blob, to: string, mode: Mode, psnr: number, ssim: number) => {
+    const f = new FormData();
+    f.append("image", png, "hidden.png");
+    f.append("recipient_email", to);
+    f.append("mode", mode);
+    f.append("psnr_db", String(Math.min(psnr, 99)));
+    f.append("ssim", String(ssim));
+    return request<Message>("/api/messages/upload", { method: "POST", body: f });
+  },
+  markOpened: (id: string) => request<void>(`/api/messages/${id}/opened`, { method: "POST" }),
   remove: (id: string) => request<void>(`/api/messages/${id}`, { method: "DELETE" }),
-
-  capacity: (image: File) => {
-    const f = new FormData();
-    f.append("image", image);
-    return request<Capacity>("/api/tools/capacity", { method: "POST", body: f });
-  },
-  extractUpload: (image: File, passphrase: string) => {
-    const f = new FormData();
-    f.append("image", image);
-    f.append("passphrase", passphrase);
-    return request<Payload>("/api/tools/extract", { method: "POST", body: f });
-  },
 
   users: () => request<AdminUser[]>("/api/admin/users"),
   updateUser: (id: string, patch: Partial<Pick<AdminUser, "is_active" | "role">>) =>
@@ -109,9 +102,8 @@ export function formatDate(iso: string): string {
     : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function downloadBase64(data: string, filename: string) {
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([bytes]));
+export function download(data: Blob | Uint8Array, filename: string) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data as BlobPart]));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

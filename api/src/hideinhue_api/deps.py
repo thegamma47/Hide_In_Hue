@@ -26,6 +26,16 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def server_side_hiding() -> None:
+    """Guard for endpoints that receive a passphrase or plaintext."""
+    if not get_settings().server_side_hiding:
+        raise HTTPException(
+            403,
+            "This server never receives passphrases: hide and open messages in the web app, "
+            "which does the work in your browser.",
+        )
+
+
 def admin_user(user: User = Depends(current_user)) -> User:
     if user.role != "admin":
         raise HTTPException(403, "Admins only.")

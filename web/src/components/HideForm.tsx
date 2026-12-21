@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { formatBytes, MODE_NAMES, type Mode } from "../api";
+import { engine, STAGE_TEXT, type Hidden, type Loaded, type Payload, type Stage } from "../engine/client";
+import { CapacityMeter } from "./CapacityMeter";
+import { ImageDrop } from "./ImageDrop";
+
+const MODE_HELP: Record<Mode, string> = {
+  lsbm: "Holds the most. Send the picture as a file or PNG; compressing it as JPEG destroys the message.",
+  stealth: "Hides changes in busy, textured parts of the picture, so detection tools struggle to find them. Also needs to stay a PNG, and takes longer to hide.",
+  qim: "Changes only brightness, as the original HideInHue did. Also needs to stay a PNG.",
+  robust: "Holds less, but the message survives JPEG compression from chat apps. Don't crop or resize the picture.",
+};
+
+const encoder = new TextEncoder();
+
+type Props = {
+  title: string;
+  submitLabel: string;
+  /** Show a "To" field; its value is passed to onHidden. */
+  withRecipient?: boolean;
+  onHidden: (result: Hidden, mode: Mode, to: string) => Promise<void>;
+};
+
+/** Choose a picture, write a message, pick a mode and passphrase; the browser does the hiding. */
+export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props) {
+  const [cover, setCover] = useState<File | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("lsbm");
+  const [to, setTo] = useState("");
+  const [useFile, setUseFile] = useState(false);
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [pass, setPass] = useState("");
+  const [pass2, setPass2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<Stage | "send" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!cover) return;
+    let current = true;
+    setLoaded(null);
+    setLoadError(null);
+    engine.load(cover).then(
+      (l) => current && setLoaded(l),
+      (e) => current && setLoadError(e.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [cover]);
+
+  const used = useMemo(() => {
+    if (useFile) return file ? file.size + encoder.encode(file.name).length : 0;
+    return encoder.encode(text).length;
+  }, [useFile, file, text]);
+  const room = loaded?.capacity[mode] ?? 0;
+  const mismatch = pass2.length > 0 && pass !== pass2;
+  const ready = loaded && (!withRecipient || to) && used > 0 && used <= room && pass.length >= 8 && pass === pass2;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    setStage(null);
+    try {
+      const payload: Payload =
+        useFile && file
+          ? { kind: "file", name: file.name.slice(-120), data: new Uint8Array(await file.arrayBuffer()) }
+          : { kind: "text", text };
+      const result = await engine.hide(payload, pass, mode, setStage);
+      setStage("send");
+      await onHidden(result, mode, to);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="split" onSubmit={submit}>
+      <div className="split-media">
+        <ImageDrop file={cover} onFile={setCover} hint="Drop the picture your message will hide in" />
+        {loaded && <CapacityMeter used={used} capacity={room} />}
+        {loaded?.scaledFrom && (
+          <p className="meter-text">
+            Scaled down from {loaded.scaledFrom[0]} × {loaded.scaledFrom[1]} to {loaded.width} × {loaded.height}, so hiding
+            stays quick. The finished picture will be this size.
+          </p>
+        )}
+        {loadError && <p className="error on-dark" role="alert">{loadError}</p>}
+      </div>
+
+      <div className="split-form stack">
+        <h1>{title}</h1>
+
+        {withRecipient && (
+          <label className="field">
+            <span>To</span>
+            <input type="email" placeholder="Their email" value={to} onChange={(e) => setTo(e.target.value)} required />
+          </label>
+        )}
+
+        <fieldset className="field">
+          <legend>How to hide it</legend>
+          <div className="choices">
+            {(["lsbm", "stealth", "qim", "robust"] as Mode[]).map((m) => (
+              <label key={m} className={`choice ${mode === m ? "chosen" : ""}`}>
+                <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
+                <span className="choice-title">
+                  {MODE_NAMES[m]}
+                  {loaded && <span className="choice-cap">{formatBytes(loaded.capacity[m])}</span>}
+                </span>
+                <span className="choice-help">{MODE_HELP[m]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="field">
+          <div className="field-head">
+            <span id="what-label">{useFile ? "File" : "Message"}</span>
+            <button type="button" className="link" onClick={() => setUseFile(!useFile)}>
+              {useFile ? "Write a message instead" : "Hide a file instead"}
+            </button>
+          </div>
+          {useFile ? (
+            <input type="file" aria-labelledby="what-label" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          ) : (
+            <textarea aria-labelledby="what-label" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+          )}
+        </div>
+
+        <div className="pair">
+          <div className="field">
+            <label htmlFor="pass">Passphrase</label>
+            <input id="pass" type="password" autoComplete="new-password" minLength={8} value={pass} onChange={(e) => setPass(e.target.value)} required aria-describedby="pass-help" />
+          </div>
+          <div className="field">
+            <label htmlFor="pass2">Repeat passphrase</label>
+            <input id="pass2" type="password" autoComplete="new-password" value={pass2} onChange={(e) => setPass2(e.target.value)} required aria-invalid={mismatch} aria-describedby={mismatch ? "pass-mismatch" : undefined} />
+          </div>
+        </div>
+        <p id="pass-help" className="help">
+          At least 8 characters. Your message is locked and hidden on this device; the passphrase never leaves it. Share it
+          in person or in another app.
+        </p>
+        {mismatch && <p id="pass-mismatch" className="error">The passphrases don't match.</p>}
+
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="button primary wide" disabled={!ready || busy}>
+          {busy ? (stage === "send" ? "Sending…" : "Hiding…") : submitLabel}
+        </button>
+        {busy && stage && stage !== "send" && <p className="quiet" aria-live="polite">{STAGE_TEXT[stage]}</p>}
+        {!cover && <p className="quiet">Choose a picture first.</p>}
+      </div>
+    </form>
+  );
+}

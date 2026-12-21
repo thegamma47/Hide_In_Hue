@@ -1,0 +1,68 @@
+# Production: PostgreSQL, the app, and Caddy in front for HTTPS.
+#
+#   cd deploy && cp .env.example .env    # fill it in
+#   docker compose up -d --build
+#
+# Only Caddy is reachable from outside (ports 80 and 443). It gets and renews a
+# TLS certificate for DOMAIN automatically. See docs/deploy.md.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hideinhue
+      POSTGRES_DB: hideinhue
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hideinhue"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HIH_SECRET_KEY: ${HIH_SECRET_KEY:?set HIH_SECRET_KEY in deploy/.env}
+      HIH_DATABASE_URL: postgresql+psycopg://hideinhue:${POSTGRES_PASSWORD}@db/hideinhue
+      HIH_ADMIN_EMAILS: ${HIH_ADMIN_EMAILS:-[]}
+      HIH_ALLOW_SIGNUP: ${HIH_ALLOW_SIGNUP:-true}
+      HIH_CORS_ORIGINS: '["https://${DOMAIN:?set DOMAIN in deploy/.env}"]'
+      HIH_COOKIE_SECURE: "true"
+      HIH_SERVER_SIDE_HIDING: "false" # passphrases never reach the server
+      # Trust Caddy's X-Forwarded-For, so rate limits see real client addresses.
+      # Safe because this container publishes no ports; only Caddy can reach it.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - images:/data/images
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      retries: 6
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  db:
+  images:
+  caddy_data:
+  caddy_config:

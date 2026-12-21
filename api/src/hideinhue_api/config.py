@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     max_megapixels: float = 40.0
     login_attempts_per_minute: int = 10
     extract_attempts_per_minute: int = 20
+    # Off: messages are hidden and opened in the browser only, so passphrases and
+    # plaintext never reach this server. On: also offer the older endpoints that
+    # take a passphrase and do the work here (for API clients without the engine).
+    server_side_hiding: bool = False
     fast_kdf: bool = False  # tests only: cheap Argon2 settings
 
 

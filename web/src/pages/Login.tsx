@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Logo } from "../components/Logo";
@@ -31,6 +32,10 @@ export function Login() {
         <Logo size={44} />
         <h1>Hide In Hue</h1>
         <p>Hide a private message inside a photo. Only someone with the passphrase can find it, and the photo looks the same as before.</p>
+        <p>
+          Messages are locked and hidden in your browser, so the passphrase never reaches the server.{" "}
+          <Link to="/local">Try it without an account</Link>.
+        </p>
       </section>
       <form className="panel stack login-form" onSubmit={submit}>
         <h2>{creating ? "Create an account" : "Log in"}</h2>

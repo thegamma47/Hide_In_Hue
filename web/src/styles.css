@@ -596,3 +596,18 @@ input[aria-invalid="true"] {
     transition: none !important;
   }
 }
+
+/* Device-only page: one line saying where the work happens. */
+.notice {
+  max-width: none;
+  margin: 0;
+  padding: 0.6rem clamp(1rem, 3vw, 2rem);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+.login-intro a {
+  color: #fff;
+  text-underline-offset: 0.2em;
+}

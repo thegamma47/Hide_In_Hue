@@ -27,6 +27,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("HIH_STORAGE_DIR", str(tmp_path / "images"))
     monkeypatch.setenv("HIH_ADMIN_EMAILS", '["admin@example.com"]')
     monkeypatch.setenv("HIH_FAST_KDF", "true")
+    monkeypatch.setenv("HIH_SERVER_SIDE_HIDING", "true")  # older endpoints; see test_browser_flow.py
 
     from hideinhue_api import config, storage
     from hideinhue_api.security import limiter

@@ -48,7 +48,7 @@ Raw bit error rate for robust mode: 0.01% (JPEG 95), 0.02% (85), 0.17% (75), 0.2
 - The lossless modes hold 9–37× more data but lose everything to any recompression, noise or resizing.
 - Stealth mode changes the picture least of all: PSNR 59.6 dB even at full capacity.
 - Robust mode survives JPEG down to quality 60 and mild noise on every photo, at up to 0.08 bits per pixel (about 9.9 KB per megapixel).
-- Cropping breaks every mode: it shifts the 8×8 block grid. Resizing breaks most robust payloads for the same reason. Fixing this needs a synchronization template (phase 5).
+- Cropping breaks every mode: it shifts the 8×8 block grid. Resizing breaks most robust payloads for the same reason. Fixing this needs a synchronization template; it is future work.
 - An early version of the robust mode only moved coefficients that decoded wrongly; those that decoded right by chance were left near the decision boundary, and JPEG 75 flipped 5–11% of bits. Moving every carrier to its lattice centre cut that to 0.16%.
 
 ## Steganalysis

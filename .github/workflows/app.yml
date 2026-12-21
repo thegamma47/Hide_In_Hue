@@ -2,9 +2,9 @@ name: app
 
 on:
   push:
-    paths: ["api/**", "web/**", "engine/**", "Dockerfile", ".github/workflows/app.yml"]
+    paths: ["api/**", "web/**", "engine/**", "deploy/**", "Dockerfile", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["api/**", "web/**", "engine/**", "Dockerfile", ".github/workflows/app.yml"]
+    paths: ["api/**", "web/**", "engine/**", "deploy/**", "Dockerfile", ".github/workflows/app.yml"]
 
 jobs:
   api:
@@ -29,11 +29,25 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ../engine
       - run: npm ci
       - run: npm run build
+      - name: Browser engine tests, including pictures opened by Python
+        run: npm test
+        env:
+          HIH_INTEROP: "1"
 
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t hideinhue .
+      - name: Production compose file and Caddyfile are valid
+        working-directory: deploy
+        run: |
+          DOMAIN=hide.example.com HIH_SECRET_KEY=x POSTGRES_PASSWORD=y docker compose config -q
+          docker run --rm -e DOMAIN=hide.example.com -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

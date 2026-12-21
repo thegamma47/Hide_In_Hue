@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, formatDate, MODE_NAMES, type Message, type Payload } from "../api";
+import { api, formatDate, MODE_NAMES, type Message } from "../api";
 import { useAuth } from "../auth";
 import { PassphraseForm } from "../components/PassphraseForm";
 import { Revealed } from "../components/Revealed";
+import { engine, type Payload } from "../engine/client";
 
 export function MessageView() {
   const { id = "" } = useParams();
@@ -42,7 +43,14 @@ export function MessageView() {
         {payload ? (
           <Revealed payload={payload} />
         ) : (
-          <PassphraseForm onSubmit={async (p) => setPayload(await api.extract(message.id, p))} />
+          <PassphraseForm
+            onSubmit={async (p, onStage) => {
+              // Opened here, in the browser: the passphrase is never sent to the server.
+              const { payload } = await engine.open(await api.image(message.id), p, message.mode, onStage);
+              setPayload(payload);
+              if (incoming && !message.opened_at) api.markOpened(message.id).catch(() => {});
+            }}
+          />
         )}
         <div className="actions">
           <a className="button" href={api.imageUrl(message.id)} download>Download picture</a>

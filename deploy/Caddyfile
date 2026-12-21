@@ -1,0 +1,22 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Uploads are finished PNGs; the app also enforces its own limit (HIH_MAX_UPLOAD_MB).
+	request_body {
+		max_size 25MB
+	}
+
+	reverse_proxy app:8000
+
+	log {
+		output stdout
+		# Paths and status codes only: no query strings or bodies are logged.
+		format filter {
+			wrap console
+			fields {
+				request>headers delete
+				request>uri query delete
+			}
+		}
+	}
+}
