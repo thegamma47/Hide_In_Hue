@@ -26,3 +26,4 @@ node_modules/
 api/data/
 data/
 web/dist/
+*.tsbuildinfo
