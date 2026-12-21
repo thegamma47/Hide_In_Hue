@@ -61,7 +61,10 @@ def capacity(image: np.ndarray, mode: str = "lsbm", body_nsym: int | None = None
     m = get_mode(mode)
     nsym = m.default_nsym if body_nsym is None else body_nsym
     carriers = m.n_carriers(image)
-    body_bytes = max(0, (carriers // m.repeat - HEADER_BITS) // 8)
+    if m.coded:
+        body_bytes = m.max_body_bits(carriers, HEADER_BITS) // 8
+    else:
+        body_bytes = max(0, (carriers // m.repeat - HEADER_BITS) // 8)
     ct_len = rs_max_data_len(body_bytes, nsym)
     payload = max(0, ct_len - crypto.TAG_LEN - 2)  # GCM tag + envelope kind/name_len
     return Capacity(m.name, carriers, image.shape[0] * image.shape[1], payload)
@@ -87,18 +90,28 @@ def _read_stream(image: np.ndarray, m: Mode, idx: np.ndarray) -> np.ndarray:
 
 def _decode(image: np.ndarray, m: Mode, order: np.ndarray) -> tuple[Header, bytes]:
     """Read and error-correct the header and ciphertext along ``order``."""
-    r = m.repeat
-    if len(order) < HEADER_BITS * r:
-        raise FramingError("Image too small.")
-    raw_header = bits_to_bytes(_read_stream(image, m, order[: HEADER_BITS * r]))
+    if m.coded:
+        if len(order) < m.header_carriers(HEADER_BITS):
+            raise FramingError("Image too small.")
+        raw_header = bits_to_bytes(m.extract_header(image, order, HEADER_BITS))
+    else:
+        if len(order) < HEADER_BITS * m.repeat:
+            raise FramingError("Image too small.")
+        raw_header = bits_to_bytes(_read_stream(image, m, order[: HEADER_BITS * m.repeat]))
     header = Header.unpack(rs_decode(raw_header, HEADER_NSYM))
     if header.mode != m.mode_id:
         raise FramingError("Mode mismatch.")
-    body_len = rs_encoded_len(header.ct_len, header.body_nsym)
-    end = (HEADER_BITS + body_len * 8) * r
-    if end > len(order):
-        raise FramingError("Declared length exceeds image.")
-    body = rs_decode(bits_to_bytes(_read_stream(image, m, order[HEADER_BITS * r : end])), header.body_nsym)
+    body_bits = rs_encoded_len(header.ct_len, header.body_nsym) * 8
+    if m.coded:
+        if body_bits > m.max_body_bits(len(order), HEADER_BITS):
+            raise FramingError("Declared length exceeds image.")
+        raw_body = m.extract_body(image, order, HEADER_BITS, body_bits)
+    else:
+        end = (HEADER_BITS + body_bits) * m.repeat
+        if end > len(order):
+            raise FramingError("Declared length exceeds image.")
+        raw_body = _read_stream(image, m, order[HEADER_BITS * m.repeat : end])
+    body = rs_decode(bits_to_bytes(raw_body), header.body_nsym)
     return header, body
 
 
@@ -130,26 +143,32 @@ def embed_with_info(
     nonce, ciphertext = crypto.encrypt(plaintext, key, header.aad())
     header = Header(mode=m.mode_id, body_nsym=nsym, salt=salt, nonce=nonce, ct_len=len(ciphertext))
 
-    # Frame, error-correct, repeat.
-    stream = rs_encode(header.pack(), HEADER_NSYM) + rs_encode(ciphertext, nsym)
-    bits = np.repeat(bytes_to_bits(stream), m.repeat)
-
+    # Frame and error-correct.
+    header_stream = rs_encode(header.pack(), HEADER_NSYM)
+    body_stream = rs_encode(ciphertext, nsym)
+    stream = header_stream + body_stream
     n = m.n_carriers(image)
-    if len(bits) > n:
-        cap = capacity(image, m.name, nsym)
-        raise CapacityError(
-            f"Payload needs {len(plaintext) - 2} bytes but this image holds at most "
-            f"{cap.max_payload_bytes} bytes in {m.name} mode."
-        )
-
-    # Choose carriers with the key and write.
     seed = crypto.derive_position_seed(passphrase, kdf)
-    order = carrier_order(seed, n, m.mode_id)
-    idx = order[: len(bits)]
-    m.write(image, idx, bits, np.random.default_rng())
+    rng = np.random.default_rng()
 
-    # Verify. Lossless modes must be exact; robust modes must decode.
-    if m.exact:
+    if m.coded:
+        header_bits, body_bits = bytes_to_bits(header_stream), bytes_to_bits(body_stream)
+        if len(body_bits) > m.max_body_bits(n, len(header_bits)):
+            raise CapacityError(_too_big(image, m, nsym, plaintext))
+        order = carrier_order(seed, n, m.mode_id)
+        used = m.embed_coded(image, order, header_bits, body_bits, rng)
+    else:
+        # Repeat each bit when the mode asks for it, choose carriers with the key, write.
+        bits = np.repeat(bytes_to_bits(stream), m.repeat)
+        if len(bits) > n:
+            raise CapacityError(_too_big(image, m, nsym, plaintext))
+        order = carrier_order(seed, n, m.mode_id)
+        idx = order[: len(bits)]
+        m.write(image, idx, bits, rng)
+        used = len(bits)
+
+    # Verify. Directly written lossless modes must read back bit for bit; others must decode.
+    if m.exact and not m.coded:
         ok = np.array_equal(m.read(image, idx), bits)
     else:
         try:
@@ -158,7 +177,15 @@ def embed_with_info(
             ok = False
     if not ok:
         raise EmbedError("Verification after embedding failed.")
-    return image, EmbedInfo(m.name, len(stream), len(bits))
+    return image, EmbedInfo(m.name, len(stream), used)
+
+
+def _too_big(image: np.ndarray, m: Mode, nsym: int, plaintext: bytes) -> str:
+    cap = capacity(image, m.name, nsym)
+    return (
+        f"Payload needs {len(plaintext) - 2} bytes but this image holds at most "
+        f"{cap.max_payload_bytes} bytes in {m.name} mode."
+    )
 
 
 def embed(

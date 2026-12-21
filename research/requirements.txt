@@ -1,1 +1,4 @@
 -e ../engine[metrics]
+scikit-learn>=1.4
+scipy>=1.11
+pooch>=1.8

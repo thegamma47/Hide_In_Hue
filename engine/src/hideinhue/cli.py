@@ -92,7 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=list(MODES),
         default="lsbm",
-        help="lsbm (most capacity), qim, or robust (survives JPEG; may be saved as .jpg)",
+        help="lsbm (most capacity), stealth (hardest to detect), qim, or robust (survives JPEG; may be saved as .jpg)",
     )
     e.add_argument("--quality", type=int, default=95, help="JPEG quality when saving robust output as .jpg")
     add_pass(e)

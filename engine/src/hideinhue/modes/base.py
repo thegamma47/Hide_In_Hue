@@ -14,6 +14,7 @@ class Mode(ABC):
     default_nsym: int  # Reed-Solomon parity bytes per block for the body
     repeat: int = 1  # carriers per stream bit (majority vote when > 1)
     exact: bool = True  # True: every carrier reads back exactly after writing
+    coded: bool = False  # True: uses embed_coded / extract_header / extract_body (syndrome coding)
 
     @abstractmethod
     def n_carriers(self, image: np.ndarray) -> int: ...

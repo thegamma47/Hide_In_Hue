@@ -7,8 +7,9 @@ from .base import Mode
 from .dct_qim import DctQim
 from .lsbm import LsbMatching
 from .luma_qim import LumaQim
+from .stealth import Stealth
 
-MODES: dict[str, Mode] = {m.name: m for m in (LsbMatching(), LumaQim(), DctQim())}
+MODES: dict[str, Mode] = {m.name: m for m in (LsbMatching(), Stealth(), LumaQim(), DctQim())}
 MODES_BY_ID: dict[int, Mode] = {m.mode_id: m for m in MODES.values()}
 
 

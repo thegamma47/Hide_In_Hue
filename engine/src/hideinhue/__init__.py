@@ -16,7 +16,7 @@ from .crypto import DEFAULT_KDF, KdfParams
 from .framing import KIND_FILE, KIND_TEXT, Payload
 from .modes import MODES
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "DEFAULT_KDF",

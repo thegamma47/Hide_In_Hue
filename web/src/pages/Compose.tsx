@@ -6,6 +6,7 @@ import { ImageDrop } from "../components/ImageDrop";
 
 const MODE_HELP: Record<Mode, string> = {
   lsbm: "Holds the most. Send the picture as a file or PNG; compressing it as JPEG destroys the message.",
+  stealth: "Hides changes in busy, textured parts of the picture, so detection tools struggle to find them. Also needs to stay a PNG.",
   qim: "Changes only brightness, as the original HideInHue did. Also needs to stay a PNG.",
   robust: "Holds less, but the message survives JPEG compression from chat apps. Don't crop or resize the picture.",
 };
@@ -84,7 +85,7 @@ export function Compose() {
         <fieldset className="field">
           <legend>How to hide it</legend>
           <div className="choices">
-            {(["lsbm", "qim", "robust"] as Mode[]).map((m) => {
+            {(["lsbm", "stealth", "qim", "robust"] as Mode[]).map((m) => {
               const cap = capacity?.modes.find((c) => c.mode === m);
               return (
                 <label key={m} className={`choice ${mode === m ? "chosen" : ""}`}>

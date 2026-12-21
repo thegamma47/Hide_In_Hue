@@ -39,7 +39,7 @@ async def send_message(
     cover: Annotated[UploadFile, File(description="Cover image")],
     recipient_email: Annotated[str, Form()],
     passphrase: Annotated[str, Form(min_length=8, max_length=500)],
-    mode: Annotated[Literal["lsbm", "qim", "robust"], Form()] = "lsbm",
+    mode: Annotated[Literal["lsbm", "stealth", "qim", "robust"], Form()] = "lsbm",
     text: Annotated[str | None, Form(max_length=100_000)] = None,
     file: Annotated[UploadFile | None, File(description="File to hide instead of text")] = None,
     user: User = Depends(current_user),

@@ -1,7 +1,7 @@
 export type User = { id: string; email: string; display_name: string; role: "user" | "admin" };
 export type AdminUser = User & { is_active: boolean; created_at: string };
 export type Person = { display_name: string; email: string };
-export type Mode = "lsbm" | "qim" | "robust";
+export type Mode = "lsbm" | "stealth" | "qim" | "robust";
 export type Message = {
   id: string;
   sender: Person;
@@ -90,6 +90,7 @@ export const api = {
 
 export const MODE_NAMES: Record<Mode, string> = {
   lsbm: "Most space",
+  stealth: "Hardest to detect",
   qim: "Brightness",
   robust: "Survives JPEG",
 };

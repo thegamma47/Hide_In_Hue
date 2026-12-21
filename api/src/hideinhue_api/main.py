@@ -13,10 +13,21 @@ from .db import init_db
 from .routers import admin, auth, messages, tools
 
 
+def warm_up() -> None:
+    """Compile the stealth mode's trellis coder now, not on the first user's request."""
+    import numpy as np
+
+    from hideinhue.modes import stc
+
+    stc.embed(np.zeros(8, np.uint8), np.ones(8), np.zeros(4, np.uint8), 2)
+    stc.extract(np.zeros(8, np.uint8), 4, 2)
+
+
 def create_app(static_dir: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db()
+        warm_up()
         yield
 
     app = FastAPI(title="HideInHue API", version="0.1.0", lifespan=lifespan)

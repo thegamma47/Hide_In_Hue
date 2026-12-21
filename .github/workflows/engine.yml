@@ -36,3 +36,22 @@ jobs:
         run: |
           python research/bench/run_bench.py --modes robust --payloads 0.5 --attacks none jpeg75 --out /tmp/bench
           grep -q "| robust | 50% | .* | 8/8 | 8/8 |" /tmp/bench/summary.md
+
+  steganalysis-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+        working-directory: research
+      - name: Stealth mode is harder to detect than LSB replacement
+        run: |
+          python research/steganalysis/run_steganalysis.py --methods lsb-replacement stealth --payloads 0.3 --out /tmp/sa
+          python - <<'PY'
+          import csv
+          rows = {r["method"]: float(r["spam_pe"]) for r in csv.DictReader(open("/tmp/sa/steganalysis.csv"))}
+          print(rows)
+          assert rows["stealth"] > rows["lsb-replacement"] + 0.03, rows
+          PY

@@ -20,7 +20,7 @@ def send(client, *, mode="lsbm", text="meet at the north gate", file=None, to="b
     return client.post("/api/messages", data=data, files=files)
 
 
-@pytest.mark.parametrize("mode", ["lsbm", "qim", "robust"])
+@pytest.mark.parametrize("mode", ["lsbm", "stealth", "qim", "robust"])
 def test_send_and_extract_text(alice, bob, mode):
     r = send(alice, mode=mode)
     assert r.status_code == 201, r.text
