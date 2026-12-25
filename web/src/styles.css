@@ -611,3 +611,17 @@ input[aria-invalid="true"] {
   color: #fff;
   text-underline-offset: 0.2em;
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--cobalt);
+}

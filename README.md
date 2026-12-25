@@ -1,7 +1,9 @@
 # Hide In Hue
 
-Encrypted image steganography: hide a message or file inside a picture so that only someone with the
-passphrase can find it, and nobody else can tell it is there.
+*Your image. Another story.*
+
+Encrypted image steganography: hide a message or file inside a picture so that only the person you
+send it to can find it, and nobody else can tell it is there.
 
 This is the second version of HideInHue, an image steganography project that began as a
 DRDO internship prototype. It adds real encryption, key-driven pixel selection, error correction and
@@ -12,7 +14,7 @@ measurement, and grows into a research project and a web app.
 | Folder | What | Status |
 | --- | --- | --- |
 | [`engine/`](engine/) | Python library and CLI: encryption, framing, embedding modes, metrics | `lsbm`, `stealth`, `qim`, `robust` modes |
-| [`api/`](api/) | FastAPI backend: accounts, inbox, delivering pictures | v2: never receives passphrases |
+| [`api/`](api/) | FastAPI backend: accounts, inbox, delivering pictures | v3: end-to-end keys; never receives a key, passphrase or message |
 | [`web/`](web/) | React frontend with a TypeScript port of the engine that runs in the browser | v2 |
 | [`research/`](research/) | Robustness bench and steganalysis (RS, chi-square, SPAM classifier) | Results for every mode |
 | [`deploy/`](deploy/) | Production setup: PostgreSQL, the app, Caddy for HTTPS | Tested locally end to end |
@@ -53,6 +55,11 @@ hideinhue extract stego.png
 4. ~~Web app v1~~ done
 5. ~~Research experiments: adaptive embedding (stealth mode), steganalysis~~ done
 6. ~~End-to-end browser mode, deployment, write-up~~ done
+7. Product polish
+   - ~~End-to-end keys: no passphrase to share~~ done
+   - Simpler hiding choices
+   - New-message notifications
+   - New design: landing page with a drag-to-reveal demo, sign-up, app screens, dark mode
 
 Next ideas are in the report's [limitations and future work](docs/report.md#8-limitations-and-future-work):
 surviving crops and resizing, stronger detectors (SRM, SRNet) on standard datasets, and a JPEG-domain
@@ -62,6 +69,9 @@ adaptive mode.
 
 - Never commit secrets: use a `.env` file (ignored by git).
 - Messages are encrypted and hidden in the browser. The server stores finished pictures and metadata
-  (who sent what to whom, and when) and never receives a message or passphrase.
-- `/local` hides and opens pictures without an account, with nothing uploaded.
-- The message is protected by AES-256-GCM, not by hiding alone; choose a long passphrase.
+  (who sent what to whom, and when) and never receives a message, passphrase or usable key.
+- Messages between accounts are locked with end-to-end keys (ECDH P-256), so there is no passphrase
+  to share. Your password protects your private key and can't be reset: forget it and old messages
+  can't be opened. See the report's [end-to-end keys](docs/report.md#71-end-to-end-keys) section.
+- `/local` hides and opens pictures without an account, with nothing uploaded, using a passphrase.
+- The message is protected by AES-256-GCM, not by hiding alone; choose a long password.

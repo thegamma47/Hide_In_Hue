@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { logIn, signUp } from "../account";
 import { useAuth } from "../auth";
 import { Logo } from "../components/Logo";
 
 export function Login() {
-  const { setUser } = useAuth();
+  const { signedIn } = useAuth();
   const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -18,7 +18,7 @@ export function Login() {
     setBusy(true);
     setError(null);
     try {
-      setUser(creating ? await api.register(email, name, password) : await api.login(email, password));
+      signedIn(creating ? await signUp(email, name, password) : await logIn(email, password));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -31,9 +31,9 @@ export function Login() {
       <section className="login-intro">
         <Logo size={44} />
         <h1>Hide In Hue</h1>
-        <p>Hide a private message inside a photo. Only someone with the passphrase can find it, and the photo looks the same as before.</p>
+        <p>Hide a private message inside a photo. Only the person you send it to can find it, and the photo looks the same as before.</p>
         <p>
-          Messages are locked and hidden in your browser, so the passphrase never reaches the server.{" "}
+          Messages are locked in your browser with keys only you and they hold, so not even this server can read them.{" "}
           <Link to="/local">Try it without an account</Link>.
         </p>
       </section>
@@ -61,11 +61,16 @@ export function Login() {
             minLength={creating ? 10 : undefined}
             required
           />
-          {creating && <small id="password-help">At least 10 characters.</small>}
+          {creating && (
+            <small id="password-help">
+              At least 10 characters. It also protects your messages, so it can't be reset: if you forget it, old messages
+              can't be opened.
+            </small>
+          )}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="button primary" disabled={busy}>
-          {creating ? "Create account" : "Log in"}
+          {busy ? (creating ? "Making your keys…" : "Unlocking…") : creating ? "Create account" : "Log in"}
         </button>
         <button type="button" className="link" onClick={() => setCreating(!creating)}>
           {creating ? "I already have an account" : "Create an account"}

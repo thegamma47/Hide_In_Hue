@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .db import init_db
-from .routers import admin, auth, messages, tools
+from .routers import admin, auth, messages, tools, users
 
 
 def warm_up() -> None:
@@ -50,7 +50,7 @@ def create_app(static_dir: str | None = None) -> FastAPI:
             warm_up()
         yield
 
-    app = FastAPI(title="HideInHue API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="HideInHue API", version="0.3.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origins,
@@ -73,7 +73,7 @@ def create_app(static_dir: str | None = None) -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    for r in (auth.router, messages.router, tools.router, admin.router):
+    for r in (auth.router, users.router, messages.router, tools.router, admin.router):
         app.include_router(r)
 
     @app.get("/api/health")

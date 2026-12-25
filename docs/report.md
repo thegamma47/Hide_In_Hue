@@ -211,6 +211,35 @@ Browser (React)                                 Server (FastAPI)                
 - **Deployment:** Docker Compose with PostgreSQL and Caddy for automatic HTTPS (`deploy/`,
   `docs/deploy.md`). It was tested end to end locally.
 
+### 7.1 End-to-end keys
+
+Earlier versions locked each message with a passphrase that the sender had to pass on some other way.
+That was awkward, and the side channel was the weakest link. Messages between accounts are now locked
+with keys that only the two people's browsers hold, as in end-to-end encrypted chat apps. The
+stego format did not change: the engine still hides with a "passphrase", which is now a random secret.
+
+- **Account keys.** At sign-up the browser runs Argon2id (64 MiB, 3 passes) on the password, salted
+  with a hash of the email. HKDF-SHA256 splits the result into a *login key*, sent to the server in
+  place of the password (and hashed again there), and a *wrap key*, which never leaves the browser.
+  The browser makes an ECDH P-256 key pair and stores the private key on the server only encrypted
+  with the wrap key (AES-256-GCM). Knowing the login key, or its hash, does not give the wrap key.
+- **On each device** the private key is unwrapped at login and kept as a non-extractable WebCrypto
+  key in IndexedDB, so scripts can use it but not read it. Logging out deletes it; a new device asks
+  for the password once.
+- **Each message** is hidden with a fresh 256-bit secret. The secret is sealed to the recipient's
+  public key and, separately, to the sender's (for the Sent folder): a one-time ECDH key pair,
+  HKDF-SHA256 over the shared secret (salted with both public keys) and AES-256-GCM. The two 125-byte
+  boxes travel with the message. An extra passphrase can be added on top, in which case the picture
+  needs both.
+- **Older accounts** log in once the old way, then get keys and switch to the derived login key.
+  Older messages still open with their passphrase.
+
+What this protects: someone with the database and stored pictures, or the server operator reading
+traffic, cannot open messages. What it does not: as in section 8, a malicious server could serve
+altered JavaScript or hand out a fake public key. Comparing key fingerprints ("safety codes") would
+catch the second. Passwords can't be reset without losing old messages, and a stolen private key
+opens past messages too (no forward secrecy), which a ratcheting protocol such as Signal's would fix.
+
 ## 8. Limitations and future work
 
 - **Geometric attacks.** Cropping and resizing break every mode. A synchronization template, or
@@ -224,6 +253,8 @@ Browser (React)                                 Server (FastAPI)                
 - **Trusting the web app.** A malicious server could ship altered JavaScript. Options are a signed
   installable app, a browser extension, or the Python CLI, which reads and writes the same format.
 - **Metadata.** The server learns who sent a picture to whom and when.
+- **Key verification and recovery.** Safety codes to compare public keys in person, a recovery key
+  printed at sign-up so a forgotten password doesn't lose old messages, and forward secrecy.
 - **Engineering:** database migrations (Alembic) before the first schema change; moving the trellis
   search to WebAssembly would make `stealth` faster on phones.
 

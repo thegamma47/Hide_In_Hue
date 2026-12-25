@@ -1,7 +1,12 @@
 # HideInHue API
 
 FastAPI backend. Users send each other stego images; the server stores only the images and metadata,
-never the message, the passphrase or a key.
+never the message, the passphrase or a usable key.
+
+Since v0.3 messages are locked with end-to-end keys made in the browser. The server stores each
+user's public key and their private key encrypted under a key derived from their password, which the
+browser derives itself and never sends. Each message carries its one-time key sealed to the
+recipient's and the sender's public keys.
 
 Since v0.2 the web app encrypts and hides messages **in the browser** (see `web/src/engine`) and uploads
 only the finished picture, so by default this server never receives a passphrase or plaintext at all.
@@ -21,9 +26,12 @@ API docs: http://localhost:8000/docs. Tests: `pytest -q`.
 
 | Method | Path | What |
 | --- | --- | --- |
-| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Account and session cookie |
-| GET | `/api/auth/me` | Current user |
-| POST | `/api/messages/upload` | Deliver a PNG the browser already hid a message in (multipart: `image`, `recipient_email`, `mode`, `psnr_db`, `ssim`) |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Account and session cookie. `password` is the browser's derived login key; `register` also takes `keys` (`public_key`, `key_box`) |
+| POST | `/api/auth/prelogin` | Whether an account still logs in the old way (made before keys) |
+| POST | `/api/auth/upgrade` | Give an older account its keys and switch it to the derived login key (once) |
+| GET | `/api/auth/me` | Current user, with their public key and sealed private key |
+| GET | `/api/users/key?email=` | Someone's public key, to lock a message for them |
+| POST | `/api/messages/upload` | Deliver a PNG the browser already hid a message in (multipart: `image`, `recipient_email`, `mode`, `psnr_db`, `ssim`, and `recipient_box` + `sender_box` and/or `has_passphrase`) |
 | GET | `/api/messages/inbox`, `/api/messages/sent` | Lists |
 | GET | `/api/messages/{id}`, `/api/messages/{id}/image` | Details, the stego PNG |
 | POST | `/api/messages/{id}/opened` | The recipient opened it (in their browser) |
@@ -37,7 +45,10 @@ API docs: http://localhost:8000/docs. Tests: `pytest -q`.
 ## Security
 
 - Session: signed JWT in an `httpOnly`, `SameSite=Strict` cookie (`secure` with `HIH_COOKIE_SECURE=true`).
-- Passwords hashed with Argon2id. Login answers the same way for unknown emails and wrong passwords.
+- The browser sends a key derived from the password (Argon2id, then HKDF), not the password; the
+  server hashes that again with Argon2id. Login answers the same way for unknown emails and wrong
+  passwords. Keys, once set, can't be replaced through the API.
+- Older databases gain the new columns automatically on start.
 - Rate limits on login, sign-up and extraction (in memory, per process).
 - Only the sender and recipient can see, open or delete a message; anyone else gets 404.
 - Uploads are checked by content, limited to 20 MB and 40 megapixels. Uploaded stego pictures must be

@@ -53,10 +53,12 @@ export const engine = {
   /** Find and decrypt a message in a picture. */
   open: (file: Blob, passphrase: string, mode?: ModeName, onStage?: (s: Stage) => void) =>
     call<Opened>({ op: "open", file, passphrase, mode }, onStage),
+  /** Argon2id (64 MiB, 3 passes), off the main thread. */
+  argon2: (password: string, salt: Uint8Array) => call<Uint8Array>({ op: "argon2", password, salt }),
 };
 
 export const STAGE_TEXT: Record<Stage, string> = {
-  key: "Turning the passphrase into a key…",
+  key: "Preparing the key…",
   order: "Choosing where to hide…",
   hide: "Hiding…",
   check: "Checking the picture…",

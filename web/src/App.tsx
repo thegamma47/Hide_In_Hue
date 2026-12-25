@@ -1,5 +1,4 @@
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { api } from "./api";
 import { useAuth } from "./auth";
 import { Logo } from "./components/Logo";
 import { Admin } from "./pages/Admin";
@@ -9,9 +8,10 @@ import { Login } from "./pages/Login";
 import { MessageList } from "./pages/MessageList";
 import { MessageView } from "./pages/MessageView";
 import { OpenImage } from "./pages/OpenImage";
+import { Unlock } from "./pages/Unlock";
 
 export function App() {
-  const { user, loading, setUser } = useAuth();
+  const { user, key, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -32,9 +32,10 @@ export function App() {
     );
   }
 
+  if (!key) return <Unlock />;
+
   const logout = async () => {
-    await api.logout();
-    setUser(null);
+    await signOut();
     navigate("/");
   };
 

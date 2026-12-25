@@ -16,13 +16,18 @@ const encoder = new TextEncoder();
 type Props = {
   title: string;
   submitLabel: string;
-  /** Show a "To" field; its value is passed to onHidden. */
+  /** Show a "To" field; its value is passed to lock and onHidden. */
   withRecipient?: boolean;
-  onHidden: (result: Hidden, mode: Mode, to: string) => Promise<void>;
+  /**
+   * Lock with keys instead of a passphrase: returns what the engine hides with.
+   * The passphrase fields then become an optional extra.
+   */
+  lock?: (to: string, extra: string) => Promise<string>;
+  onHidden: (result: Hidden, mode: Mode, to: string, withPassphrase: boolean) => Promise<void>;
 };
 
 /** Choose a picture, write a message, pick a mode and passphrase; the browser does the hiding. */
-export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props) {
+export function HideForm({ title, submitLabel, withRecipient, lock, onHidden }: Props) {
   const [cover, setCover] = useState<File | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,8 +38,9 @@ export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props)
   const [file, setFile] = useState<File | null>(null);
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
+  const [extra, setExtra] = useState(!lock);
   const [busy, setBusy] = useState(false);
-  const [stage, setStage] = useState<Stage | "send" | null>(null);
+  const [stage, setStage] = useState<Stage | "lock" | "send" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,7 +63,8 @@ export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props)
   }, [useFile, file, text]);
   const room = loaded?.capacity[mode] ?? 0;
   const mismatch = pass2.length > 0 && pass !== pass2;
-  const ready = loaded && (!withRecipient || to) && used > 0 && used <= room && pass.length >= 8 && pass === pass2;
+  const passOk = !extra || (pass.length >= 8 && pass === pass2);
+  const ready = loaded && (!withRecipient || to) && used > 0 && used <= room && passOk;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,9 +77,11 @@ export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props)
         useFile && file
           ? { kind: "file", name: file.name.slice(-120), data: new Uint8Array(await file.arrayBuffer()) }
           : { kind: "text", text };
-      const result = await engine.hide(payload, pass, mode, setStage);
+      setStage("lock");
+      const secret = lock ? await lock(to, extra ? pass : "") : pass;
+      const result = await engine.hide(payload, secret, mode, setStage);
       setStage("send");
-      await onHidden(result, mode, to);
+      await onHidden(result, mode, to, extra);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -134,6 +143,20 @@ export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props)
           )}
         </div>
 
+        {lock && (
+          <label className="check">
+            <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} />
+            <span>Also ask for a passphrase</span>
+          </label>
+        )}
+        {lock && !extra && (
+          <p className="help">
+            Only the person you send it to can open this message: it's locked with their key, on this device. There's nothing
+            to share with them.
+          </p>
+        )}
+        {extra && (
+        <>
         <div className="pair">
           <div className="field">
             <label htmlFor="pass">Passphrase</label>
@@ -145,16 +168,21 @@ export function HideForm({ title, submitLabel, withRecipient, onHidden }: Props)
           </div>
         </div>
         <p id="pass-help" className="help">
-          At least 8 characters. Your message is locked and hidden on this device; the passphrase never leaves it. Share it
-          in person or in another app.
+          {lock
+            ? "At least 8 characters. They'll need it as well as their key, so tell it to them in person."
+            : "At least 8 characters. Your message is locked and hidden on this device; the passphrase never leaves it. Share it in person or in another app."}
         </p>
         {mismatch && <p id="pass-mismatch" className="error">The passphrases don't match.</p>}
+        </>
+        )}
 
         {error && <p className="error" role="alert">{error}</p>}
         <button className="button primary wide" disabled={!ready || busy}>
           {busy ? (stage === "send" ? "Sending…" : "Hiding…") : submitLabel}
         </button>
-        {busy && stage && stage !== "send" && <p className="quiet" aria-live="polite">{STAGE_TEXT[stage]}</p>}
+        {busy && stage && stage !== "send" && (
+          <p className="quiet" aria-live="polite">{stage === "lock" ? "Locking it for them…" : STAGE_TEXT[stage]}</p>
+        )}
         {!cover && <p className="quiet">Choose a picture first.</p>}
       </div>
     </form>

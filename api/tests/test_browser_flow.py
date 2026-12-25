@@ -35,7 +35,7 @@ def stego_png(text="hidden in the browser", **png_info):
 def upload(client, png, to="bob@example.com", fmt="image/png"):
     return client.post(
         "/api/messages/upload",
-        data={"recipient_email": to, "mode": "lsbm", "psnr_db": "57.3", "ssim": "0.9991"},
+        data={"recipient_email": to, "mode": "lsbm", "psnr_db": "57.3", "ssim": "0.9991", "has_passphrase": "true"},
         files={"image": ("hidden.png", png, fmt)},
     )
 

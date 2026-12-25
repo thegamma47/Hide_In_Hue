@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,7 +20,7 @@ from ..deps import current_user, kdf, rate_limit, server_side_hiding
 from ..images import load_png, read_upload, to_png
 from ..models import Message, User
 from ..payloads import payload_out
-from ..schemas import MessageOut, PassphraseIn, PayloadOut
+from ..schemas import MessageBox, MessageOut, PassphraseIn, PayloadOut
 from ..storage import get_storage
 
 router = APIRouter(prefix="/api/messages", tags=["messages"])
@@ -45,7 +46,9 @@ def _recipient(db: Session, email: str, user: User) -> User:
     return recipient
 
 
-def _deliver(db: Session, sender: User, recipient: User, mode: str, stego, psnr_db: float, ssim_value: float) -> Message:
+def _deliver(
+    db: Session, sender: User, recipient: User, mode: str, stego, psnr_db: float, ssim_value: float, **boxes
+) -> Message:
     """Store the stego picture as a clean PNG (no metadata chunks) and record the message."""
     png = to_png(stego)
     key = f"{uuid.uuid4()}.png"
@@ -60,6 +63,7 @@ def _deliver(db: Session, sender: User, recipient: User, mode: str, stego, psnr_
         size_bytes=len(png),
         psnr_db=round(min(psnr_db, 99.0), 2),
         ssim=round(ssim_value, 5),
+        **boxes,
     )
     db.add(msg)
     db.commit()
@@ -74,18 +78,33 @@ async def upload_message(
     mode: Annotated[Mode, Form()],
     psnr_db: Annotated[float, Form(ge=0)],
     ssim: Annotated[float, Form(ge=-1, le=1)],
+    recipient_box: Annotated[str | None, Form()] = None,
+    sender_box: Annotated[str | None, Form()] = None,
+    has_passphrase: Annotated[bool, Form()] = False,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     """Deliver a picture that was prepared in the sender's browser.
 
     The message was encrypted and hidden on the sender's device. This server
-    only receives the finished picture and the quality figures, never the
+    only receives the finished picture, the quality figures and the picture's
+    one-time key locked to the two people's public keys. It never receives a
     passphrase or the message, and cannot check what the picture holds.
     """
+    if (recipient_box is None) != (sender_box is None):
+        raise HTTPException(422, "Send both key boxes or neither.")
+    if recipient_box is None and not has_passphrase:
+        raise HTTPException(422, "A message needs key boxes, a passphrase, or both.")
+    boxes = {}
+    if recipient_box is not None:
+        adapter = TypeAdapter(MessageBox)
+        try:
+            boxes = {"recipient_box": adapter.validate_python(recipient_box), "sender_box": adapter.validate_python(sender_box)}
+        except ValidationError:
+            raise HTTPException(422, "Malformed key box.") from None
     recipient = _recipient(db, recipient_email, user)
     stego = await read_upload(image, {"PNG"})
-    return _deliver(db, user, recipient, mode, stego, psnr_db, ssim)
+    return _deliver(db, user, recipient, mode, stego, psnr_db, ssim, has_passphrase=has_passphrase, **boxes)
 
 
 @router.post("", response_model=MessageOut, status_code=201, dependencies=[Depends(server_side_hiding)])
@@ -121,7 +140,7 @@ async def send_message(
         stego = await run_in_threadpool(embed, image, payload, passphrase, mode, kdf=kdf())
     except CapacityError as exc:
         raise HTTPException(413, str(exc)) from None
-    return _deliver(db, user, recipient, mode, stego, psnr(image, stego), ssim_of(image, stego))
+    return _deliver(db, user, recipient, mode, stego, psnr(image, stego), ssim_of(image, stego), has_passphrase=True)
 
 
 @router.get("/inbox", response_model=list[MessageOut])

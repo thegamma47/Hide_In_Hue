@@ -1,22 +1,39 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type Message } from "../api";
+import { api, type Boxes, type Message } from "../api";
+import { useAuth } from "../auth";
 import { HideForm } from "../components/HideForm";
+import { messagePassphrase, newSecret, sealSecret } from "../keys";
 
 export function Compose() {
+  const { user } = useAuth();
   const [sent, setSent] = useState<Message | null>(null);
+  const boxes = useRef<Boxes | null>(null);
   if (sent) return <SentConfirmation message={sent} />;
   return (
     <HideForm
       title="New message"
       submitLabel="Hide and send"
       withRecipient
-      onHidden={async (r, mode, to) => setSent(await api.upload(r.png, to, mode, r.psnr, r.ssim))}
+      lock={async (to, extra) => {
+        // A fresh secret for this picture, sealed to their key and to ours (for Sent).
+        const them = await api.publicKey(to);
+        const secret = newSecret();
+        boxes.current = {
+          recipient_box: await sealSecret(secret, them.public_key),
+          sender_box: await sealSecret(secret, user!.public_key!),
+        };
+        return messagePassphrase(secret, extra);
+      }}
+      onHidden={async (r, mode, to, withPassphrase) =>
+        setSent(await api.upload(r.png, to, mode, r.psnr, r.ssim, boxes.current, withPassphrase))
+      }
     />
   );
 }
 
 function SentConfirmation({ message }: { message: Message }) {
+  const name = message.recipient.display_name;
   return (
     <section className="split">
       <div className="split-media">
@@ -25,13 +42,15 @@ function SentConfirmation({ message }: { message: Message }) {
         </div>
       </div>
       <div className="split-form stack">
-        <h1>Sent to {message.recipient.display_name}</h1>
+        <h1>Sent to {name}</h1>
         <p>
           Your message is hidden in this picture. Picture quality after hiding: {message.psnr_db.toFixed(1)} dB
           {message.psnr_db >= 40 ? ", which looks identical to the original." : "; small changes may be visible up close."}
         </p>
         <p>
-          {message.recipient.display_name} needs the passphrase to open it. Share it in person or in another app.
+          {message.has_passphrase
+            ? `Only ${name} can open it, and they'll also need the passphrase you chose.`
+            : `Only ${name} can open it. There's nothing to share: it opens with their key.`}
         </p>
         <div className="actions">
           <a className="button" href={api.imageUrl(message.id)} download>Download picture</a>

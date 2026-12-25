@@ -1,5 +1,14 @@
-export type User = { id: string; email: string; display_name: string; role: "user" | "admin" };
-export type AdminUser = User & { is_active: boolean; created_at: string };
+export type User = {
+  id: string;
+  email: string;
+  display_name: string;
+  role: "user" | "admin";
+  public_key: string | null;
+  key_box: string | null;
+};
+export type AdminUser = Omit<User, "public_key" | "key_box"> & { is_active: boolean; created_at: string };
+export type Keys = { public_key: string; key_box: string };
+export type PublicKey = { display_name: string; email: string; public_key: string };
 export type Person = { display_name: string; email: string };
 export type Mode = "lsbm" | "stealth" | "qim" | "robust";
 export type Message = {
@@ -14,7 +23,13 @@ export type Message = {
   ssim: number;
   created_at: string;
   opened_at: string | null;
+  recipient_box: string | null;
+  sender_box: string | null;
+  has_passphrase: boolean;
 };
+
+/** The one-time key of a message, sealed for its two people. */
+export type Boxes = { recipient_box: string; sender_box: string };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -45,9 +60,14 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   me: () => request<User>("/api/auth/me"),
+  /** Whether this account still logs in with the plain password (made before end-to-end keys). */
+  prelogin: (email: string) => request<{ legacy: boolean }>("/api/auth/prelogin", json({ email })),
   login: (email: string, password: string) => request<User>("/api/auth/login", json({ email, password })),
-  register: (email: string, display_name: string, password: string) =>
-    request<User>("/api/auth/register", json({ email, display_name, password })),
+  register: (email: string, display_name: string, password: string, keys: Keys) =>
+    request<User>("/api/auth/register", json({ email, display_name, password, keys })),
+  upgrade: (current_password: string, new_password: string, keys: Keys) =>
+    request<User>("/api/auth/upgrade", json({ current_password, new_password, keys })),
+  publicKey: (email: string) => request<PublicKey>(`/api/users/key?email=${encodeURIComponent(email)}`),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
 
   inbox: () => request<Message[]>("/api/messages/inbox"),
@@ -60,8 +80,13 @@ export const api = {
     return res.blob();
   },
   /** Deliver a picture the browser has already hidden an encrypted message in. */
-  upload: (png: Blob, to: string, mode: Mode, psnr: number, ssim: number) => {
+  upload: (png: Blob, to: string, mode: Mode, psnr: number, ssim: number, boxes: Boxes | null, hasPassphrase: boolean) => {
     const f = new FormData();
+    if (boxes) {
+      f.append("recipient_box", boxes.recipient_box);
+      f.append("sender_box", boxes.sender_box);
+    }
+    f.append("has_passphrase", String(hasPassphrase));
     f.append("image", png, "hidden.png");
     f.append("recipient_email", to);
     f.append("mode", mode);

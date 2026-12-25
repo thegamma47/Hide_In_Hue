@@ -1,7 +1,11 @@
 # HideInHue web app
 
-React + TypeScript + Vite. Messages are encrypted and hidden **in the browser**: the passphrase and the
-message never leave the device. The server only stores and delivers finished pictures.
+React + TypeScript + Vite. Messages are encrypted and hidden **in the browser**: keys, passphrases and
+the message never leave the device. The server only stores and delivers finished pictures.
+
+Between accounts, messages are locked with end-to-end keys (`src/keys.ts`, `src/account.ts`): there
+is nothing to share, and an extra passphrase is optional. The unlocked private key is kept on the
+device as a non-extractable `CryptoKey` in IndexedDB (`src/keystore.ts`) and removed on logout.
 
 ```bash
 npm install
@@ -10,8 +14,8 @@ npm run build    # type-checks and builds to dist/
 npm test         # browser engine tests (Node)
 ```
 
-Screens: log in or create an account, inbox, sent, new message (picture, mode, text or file,
-passphrase), message (open with passphrase, download picture, delete), open an image received
+Screens: log in or create an account, unlock on a new device, inbox, sent, new message (picture,
+mode, text or file, optional passphrase), message (open, download picture, delete), open an image received
 elsewhere, people (admins only), and `/local`: hide or open a picture without an account, with
 nothing uploaded.
 

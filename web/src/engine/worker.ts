@@ -5,6 +5,7 @@
  */
 import { MAX_COVER_PIXELS, decodeImage, encodePng } from "./browser";
 import { capacity, CapacityError, embed, extract, ExtractError, type Progress } from "./core";
+import { DEFAULT_KDF, deriveEncryptionKey } from "./crypto";
 import type { Payload } from "./framing";
 import type { RgbImage } from "./image";
 import { psnr, ssim } from "./metrics";
@@ -13,14 +14,15 @@ import { MODES, type ModeName } from "./modes";
 export type Request =
   | { id: number; op: "load"; file: Blob }
   | { id: number; op: "hide"; payload: Payload; passphrase: string; mode: ModeName }
-  | { id: number; op: "open"; file: Blob; passphrase: string; mode?: ModeName };
+  | { id: number; op: "open"; file: Blob; passphrase: string; mode?: ModeName }
+  | { id: number; op: "argon2"; password: string; salt: Uint8Array };
 
 export type Loaded = { width: number; height: number; scaledFrom?: [number, number]; capacity: Record<ModeName, number> };
 export type Hidden = { png: Blob; width: number; height: number; psnr: number; ssim: number };
 export type Opened = { payload: Payload; mode: ModeName };
 
 export type Reply =
-  | { id: number; ok: Loaded | Hidden | Opened }
+  | { id: number; ok: Loaded | Hidden | Opened | Uint8Array }
   | { id: number; progress: Parameters<Progress>[0] }
   | { id: number; error: string; kind: "capacity" | "nothing" | "other" };
 
@@ -42,6 +44,8 @@ self.onmessage = async (e: MessageEvent<Request>) => {
       const stego = await embed(cover, req.payload, req.passphrase, req.mode, { onProgress });
       const png = await encodePng(stego);
       post({ id: req.id, ok: { png, width: stego.width, height: stego.height, psnr: psnr(cover, stego), ssim: ssim(cover, stego) } });
+    } else if (req.op === "argon2") {
+      post({ id: req.id, ok: await deriveEncryptionKey(req.password, req.salt, DEFAULT_KDF) });
     } else {
       const { image } = await decodeImage(req.file);
       post({ id: req.id, ok: await extract(image, req.passphrase, { mode: req.mode, onProgress }) });
