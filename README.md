@@ -76,3 +76,8 @@ adaptive mode.
   can't be opened. See the report's [end-to-end keys](docs/report.md#71-end-to-end-keys) section.
 - `/local` hides and opens pictures without an account, with nothing uploaded, using a passphrase.
 - The message is protected by AES-256-GCM, not by hiding alone; choose a long password.
+
+## Author
+
+Designed and built by **Abhay Rajpoot** ([@thegamma47](https://github.com/thegamma47)).
+Live at [hideinhue.onrender.com](https://hideinhue.onrender.com).

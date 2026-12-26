@@ -157,7 +157,12 @@ export function Landing() {
           <Logo size={22} />
           <span>Hide In Hue</span>
         </span>
-        <p>A research project in image steganography. Photos: CC0 and public domain.</p>
+        <div className="foot-credit">
+          <p>
+            Designed and built by <a href="https://github.com/thegamma47">Abhay Rajpoot</a>.
+          </p>
+          <p>© {new Date().getFullYear()} Abhay Rajpoot. A research project in image steganography. Photos: CC0 and public domain.</p>
+        </div>
       </footer>
     </div>
   );

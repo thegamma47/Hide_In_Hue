@@ -1,5 +1,6 @@
 {
   "name": "hideinhue-web",
+  "author": "Abhay Rajpoot (https://github.com/thegamma47)",
   "private": true,
   "version": "0.3.0",
   "type": "module",
