@@ -29,8 +29,9 @@ cp .env.example .env     # set HIH_SECRET_KEY and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-Then open http://localhost:8000. To put it on a server with HTTPS, follow
-[docs/deploy.md](docs/deploy.md).
+Then open http://localhost:8000. To put it online, use the Render Blueprint
+([`render.yaml`](render.yaml): New > Blueprint in your Render account) or, on a server of your own
+with HTTPS, follow [docs/deploy.md](docs/deploy.md).
 
 Or develop each part on its own:
 

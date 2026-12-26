@@ -1,4 +1,5 @@
-"""Where stego images live: a local folder in development, S3-compatible storage in production."""
+"""Where stego images live: a local folder in development; S3-compatible storage or the
+database itself in production (the database suits hosts whose disk is wiped on restart)."""
 
 from __future__ import annotations
 
@@ -55,6 +56,36 @@ class S3Storage:
         self.client.delete_object(Bucket=self.bucket, Key=_check(key))
 
 
+class DatabaseStorage:
+    def put(self, key, data):
+        from .db import new_session
+        from .models import StoredImage
+
+        with new_session() as db:
+            db.merge(StoredImage(key=_check(key), data=data))
+            db.commit()
+
+    def get(self, key):
+        from .db import new_session
+        from .models import StoredImage
+
+        with new_session() as db:
+            row = db.get(StoredImage, _check(key))
+            if row is None:
+                raise FileNotFoundError(key)
+            return row.data
+
+    def delete(self, key):
+        from .db import new_session
+        from .models import StoredImage
+
+        with new_session() as db:
+            row = db.get(StoredImage, _check(key))
+            if row is not None:
+                db.delete(row)
+                db.commit()
+
+
 _storage: Storage | None = None
 
 
@@ -62,7 +93,12 @@ def get_storage() -> Storage:
     global _storage
     if _storage is None:
         s = get_settings()
-        _storage = S3Storage(s.s3_bucket, s.s3_endpoint_url) if s.storage_backend == "s3" else LocalStorage(s.storage_dir)
+        if s.storage_backend == "s3":
+            _storage = S3Storage(s.s3_bucket, s.s3_endpoint_url)
+        elif s.storage_backend == "database":
+            _storage = DatabaseStorage()
+        else:
+            _storage = LocalStorage(s.storage_dir)
     return _storage
 
 

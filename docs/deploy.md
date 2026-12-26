@@ -3,6 +3,23 @@
 One server with Docker runs everything: PostgreSQL, the app (API plus the built web app), and Caddy,
 which gets and renews an HTTPS certificate automatically. Files are in [`deploy/`](../deploy/).
 
+## The quick way: Render
+
+[`render.yaml`](../render.yaml) describes the app and a PostgreSQL database on Render's free plan.
+In your own Render account choose **New > Blueprint**, pick this repository, and confirm. Render
+builds the Docker image, makes the database, generates `HIH_SECRET_KEY`, and serves the app over
+HTTPS at `https://<name>.onrender.com`.
+
+- Pictures are stored in the database (`HIH_STORAGE_BACKEND=database`), because a free web
+  service's disk is wiped on every restart and deploy.
+- A free service sleeps after a while without visitors; the first visit then takes about half a
+  minute. Render's free databases also expire after a set time, so move to a paid database before
+  relying on it.
+- To make yourself an admin, add `HIH_ADMIN_EMAILS` (for example `["you@example.com"]`) in the
+  service's Environment settings, then sign up with that email.
+
+The rest of this guide is for running everything on a server of your own.
+
 ## What you need
 
 - A Linux server with Docker and the Compose plugin. 1 CPU and 1 GB of RAM is enough: hiding and

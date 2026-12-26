@@ -16,9 +16,18 @@ _engine = None
 _Session: sessionmaker | None = None
 
 
+def normalize_url(url: str) -> str:
+    """Hosts such as Render and Heroku hand out postgres:// or postgresql:// addresses;
+    point those at the psycopg 3 driver this app installs."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
+
+
 def init_db(url: str | None = None) -> None:
     global _engine, _Session
-    url = url or get_settings().database_url
+    url = normalize_url(url or get_settings().database_url)
     kwargs = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {"pool_pre_ping": True}
     _engine = create_engine(url, **kwargs)
     _Session = sessionmaker(_engine, expire_on_commit=False)
@@ -46,6 +55,12 @@ def _add_missing_columns(engine) -> None:
                 ddl = col.type.compile(engine.dialect)
                 default = " DEFAULT FALSE" if isinstance(col.default and col.default.arg, bool) else ""
                 conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {ddl}{default}'))
+
+
+def new_session() -> Session:
+    if _Session is None:
+        init_db()
+    return _Session()
 
 
 def get_db() -> Iterator[Session]:

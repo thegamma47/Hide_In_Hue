@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     secret_key: str = ""
     database_url: str = "sqlite:///./hideinhue.db"
-    storage_backend: str = "local"  # "local" or "s3"
+    storage_backend: str = "local"  # "local", "s3" or "database"
     storage_dir: str = "./data/images"
     s3_bucket: str = ""
     s3_endpoint_url: str | None = None

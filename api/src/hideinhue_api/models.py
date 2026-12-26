@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -61,3 +61,12 @@ class Message(Base):
 
     sender: Mapped[User] = relationship(foreign_keys=[sender_id], lazy="joined")
     recipient: Mapped[User] = relationship(foreign_keys=[recipient_id], lazy="joined")
+
+
+class StoredImage(Base):
+    """A stego PNG kept in the database, for hosts without a lasting disk (HIH_STORAGE_BACKEND=database)."""
+
+    __tablename__ = "stored_images"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
