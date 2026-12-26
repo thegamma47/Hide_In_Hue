@@ -14,6 +14,9 @@ npm run build    # type-checks and builds to dist/
 npm test         # browser engine tests (Node)
 ```
 
+Hiding offers two everyday choices: *Hard to detect* (the `stealth` mode, falling back to `lsbm`
+when a message doesn't fit) and *Survives sharing* (`robust`). *More options* lists all four modes.
+
 New messages show as a count on Inbox and in the tab title, with a pop-up when one arrives and
 optional desktop notifications (`src/notify.tsx`). The app checks every 8 seconds, and right away
 when the tab comes back into view.

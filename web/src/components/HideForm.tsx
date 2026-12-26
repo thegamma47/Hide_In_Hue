@@ -5,11 +5,26 @@ import { CapacityMeter } from "./CapacityMeter";
 import { ImageDrop } from "./ImageDrop";
 
 const MODE_HELP: Record<Mode, string> = {
-  lsbm: "Holds the most. Send the picture as a file or PNG; compressing it as JPEG destroys the message.",
-  stealth: "Hides changes in busy, textured parts of the picture, so detection tools struggle to find them. Also needs to stay a PNG, and takes longer to hide.",
-  qim: "Changes only brightness, as the original HideInHue did. Also needs to stay a PNG.",
-  robust: "Holds less, but the message survives JPEG compression from chat apps. Don't crop or resize the picture.",
+  lsbm: "Holds the most, and is quickest. Detection tools find it more easily. Keep the picture as the original file.",
+  stealth: "Hides in the busy, textured parts of the picture, where detection tools struggle. Keep the picture as the original file.",
+  qim: "Changes only brightness, as the first version of Hide In Hue did. Keep the picture as the original file.",
+  robust: "Still opens after WhatsApp, Instagram or email lower the picture's quality. Holds less. Don't crop or resize it.",
 };
+
+/** The two everyday choices; "advanced" shows all four modes by name. */
+type Choice = "secret" | "sharing";
+const CHOICES: { id: Choice; title: string; help: string }[] = [
+  {
+    id: "secret",
+    title: "Hard to detect",
+    help: "Recommended. Hides where detection tools struggle to notice it. Send it as the original file, or through Hide In Hue.",
+  },
+  {
+    id: "sharing",
+    title: "Survives sharing",
+    help: "Still opens after WhatsApp, Instagram or email lower the picture's quality. Holds less. Don't crop or resize it.",
+  },
+];
 
 const encoder = new TextEncoder();
 
@@ -31,7 +46,9 @@ export function HideForm({ title, submitLabel, withRecipient, lock, onHidden }: 
   const [cover, setCover] = useState<File | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("lsbm");
+  const [choice, setChoice] = useState<Choice>("secret");
+  const [advanced, setAdvanced] = useState(false);
+  const [picked, setPicked] = useState<Mode>("stealth");
   const [to, setTo] = useState("");
   const [useFile, setUseFile] = useState(false);
   const [text, setText] = useState("");
@@ -61,7 +78,11 @@ export function HideForm({ title, submitLabel, withRecipient, lock, onHidden }: 
     if (useFile) return file ? file.size + encoder.encode(file.name).length : 0;
     return encoder.encode(text).length;
   }, [useFile, file, text]);
-  const room = loaded?.capacity[mode] ?? 0;
+  const cap = loaded?.capacity;
+  // "Hard to detect" falls back to the standard mode when a long message or file doesn't fit.
+  const mode: Mode = advanced ? picked : choice === "sharing" ? "robust" : cap && used > cap.stealth ? "lsbm" : "stealth";
+  const fellBack = !advanced && choice === "secret" && mode === "lsbm";
+  const room = cap?.[mode] ?? 0;
   const mismatch = pass2.length > 0 && pass !== pass2;
   const passOk = !extra || (pass.length >= 8 && pass === pass2);
   const ready = loaded && (!withRecipient || to) && used > 0 && used <= room && passOk;
@@ -113,21 +134,6 @@ export function HideForm({ title, submitLabel, withRecipient, lock, onHidden }: 
           </label>
         )}
 
-        <fieldset className="field">
-          <legend>How to hide it</legend>
-          <div className="choices">
-            {(["lsbm", "stealth", "qim", "robust"] as Mode[]).map((m) => (
-              <label key={m} className={`choice ${mode === m ? "chosen" : ""}`}>
-                <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
-                <span className="choice-title">
-                  {MODE_NAMES[m]}
-                  {loaded && <span className="choice-cap">{formatBytes(loaded.capacity[m])}</span>}
-                </span>
-                <span className="choice-help">{MODE_HELP[m]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         <div className="field">
           <div className="field-head">
@@ -142,6 +148,46 @@ export function HideForm({ title, submitLabel, withRecipient, lock, onHidden }: 
             <textarea aria-labelledby="what-label" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
           )}
         </div>
+
+        <fieldset className="field">
+          <legend className="legend-row">
+            <span>How to hide it</span>
+            <button type="button" className="link" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
+              {advanced ? "Fewer options" : "More options"}
+            </button>
+          </legend>
+          <div className="choices">
+            {advanced
+              ? (["stealth", "lsbm", "robust", "qim"] as Mode[]).map((m) => (
+                  <label key={m} className={`choice ${picked === m ? "chosen" : ""}`}>
+                    <input type="radio" name="mode" value={m} checked={picked === m} onChange={() => setPicked(m)} />
+                    <span className="choice-title">
+                      {MODE_NAMES[m]}
+                      {cap && <span className="choice-cap">{formatBytes(cap[m])}</span>}
+                    </span>
+                    <span className="choice-help">{MODE_HELP[m]}</span>
+                  </label>
+                ))
+              : CHOICES.map((c) => (
+                  <label key={c.id} className={`choice ${choice === c.id ? "chosen" : ""}`}>
+                    <input type="radio" name="mode" value={c.id} checked={choice === c.id} onChange={() => setChoice(c.id)} />
+                    <span className="choice-title">
+                      {c.title}
+                      {cap && (
+                        <span className="choice-cap">{formatBytes(c.id === "sharing" ? cap.robust : cap.stealth)}</span>
+                      )}
+                    </span>
+                    <span className="choice-help">{c.help}</span>
+                  </label>
+                ))}
+          </div>
+          {fellBack && (
+            <p className="help">
+              This is too long to hide the hard-to-detect way in this picture, so it will be hidden the standard way. It's
+              just as locked, but detection tools could tell the picture holds something. Use a bigger picture to avoid this.
+            </p>
+          )}
+        </fieldset>
 
         {lock && (
           <label className="check">

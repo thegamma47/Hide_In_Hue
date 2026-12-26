@@ -57,7 +57,7 @@ hideinhue extract stego.png
 6. ~~End-to-end browser mode, deployment, write-up~~ done
 7. Product polish
    - ~~End-to-end keys: no passphrase to share~~ done
-   - Simpler hiding choices
+   - ~~Simpler hiding choices~~ done
    - ~~New-message notifications~~ done
    - New design: landing page with a drag-to-reveal demo, sign-up, app screens, dark mode
 

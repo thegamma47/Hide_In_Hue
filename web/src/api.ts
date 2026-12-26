@@ -109,10 +109,10 @@ export const api = {
 };
 
 export const MODE_NAMES: Record<Mode, string> = {
-  lsbm: "Most space",
-  stealth: "Hardest to detect",
-  qim: "Brightness",
-  robust: "Survives JPEG",
+  lsbm: "Standard",
+  stealth: "Hard to detect",
+  qim: "Brightness only",
+  robust: "Survives sharing",
 };
 
 export function formatBytes(n: number): string {

@@ -50,7 +50,7 @@ export function MessageView() {
       <div className="split-form stack">
         <h1>{incoming ? `From ${message.sender.display_name}` : `To ${message.recipient.display_name}`}</h1>
         <p className="quiet">
-          {formatDate(message.created_at)}. {MODE_NAMES[message.mode]} picture, {message.width} × {message.height}.
+          {formatDate(message.created_at)}. Hidden the {MODE_NAMES[message.mode].toLowerCase()} way, {message.width} × {message.height}.
         </p>
         {payload ? (
           <Revealed payload={payload} />

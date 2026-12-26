@@ -42,7 +42,7 @@ export function MessageList({ box }: { box: "inbox" | "sent" }) {
                   <span className="row-main">
                     <span className="row-who">{box === "inbox" ? who.display_name : `To ${who.display_name}`}</span>
                     <span className="row-sub">
-                      {MODE_NAMES[m.mode]} picture, {m.width} × {m.height}
+                      {MODE_NAMES[m.mode]}, {m.width} × {m.height}
                       {box === "sent" && (m.opened_at ? ", opened" : ", not opened yet")}
                     </span>
                   </span>
