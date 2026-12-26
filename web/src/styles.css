@@ -1,7 +1,7 @@
 /*
  * Hide In Hue design system.
  * Editorial: warm paper, a display serif for headlines, a quiet sans for the interface.
- * The four hues of the logo are the only colour, used sparingly.
+ * The four hues of the logo (the crossbar of its H) are the only colour, used sparingly.
  * Light by default; [data-theme="dark"] is the same idea at night.
  */
 :root {
@@ -619,6 +619,9 @@ input[aria-invalid="true"] {
 }
 .auth-stage .brand {
   color: var(--on-stage);
+  /* On the dark stage the tile turns light, in both themes. */
+  --logo-tile: var(--on-stage);
+  --logo-letter: var(--stage);
 }
 .auth-stage h1 {
   position: relative;
