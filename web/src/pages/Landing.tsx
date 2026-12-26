@@ -86,8 +86,9 @@ export function Landing() {
           <div className="reveal-copy">
             <h2>This espresso is carrying a letter.</h2>
             <p>
-              We hid 66,000 characters of text in it. Underneath, every pixel that changed is lit up: amber went up one shade,
-              blue went down one. Above, nothing looks different, because no pixel moved by more than one shade in 256.
+              We hid a note in it, 66,000 characters long. Drag across the photo to see every pixel that changed: amber went
+              up one shade, blue went down one. Uncover enough and you'll find the note. On top, nothing looks different,
+              because no pixel moved by more than one shade in 256.
             </p>
             <dl className="reveal-figures">
               <div>
@@ -104,6 +105,17 @@ export function Landing() {
             photo="/landing/reveal-photo.webp"
             hidden="/landing/reveal-hidden.webp"
             alt="A photo of an espresso. Dragging across it uncovers a map of the pixels that changed to hide a message."
+            message={
+              <>
+                <p className="reveal-letter-label">Found in the photo</p>
+                <p className="reveal-letter-text">
+                  Meet me at the north gate at six. Bring the blue folder and tell no one.
+                </p>
+                <p className="reveal-letter-note">
+                  The same note, repeated to fill 66,000 characters. Only the right key turns those pixels back into words.
+                </p>
+              </>
+            }
           />
         </section>
 

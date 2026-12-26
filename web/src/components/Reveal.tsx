@@ -1,16 +1,42 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-type Props = { photo: string; hidden: string; alt: string };
+type Props = { photo: string; hidden: string; alt: string; message: ReactNode };
+
+/** Share of the photo that has to be wiped away before the message shows. */
+const FOUND_AT = 0.6;
 
 /**
  * Drag across the photo to wipe it away and show what it carries underneath.
  * The photo is drawn on a canvas; strokes erase it, uncovering the image below.
  * The first time it scrolls into view it draws one stroke by itself, to show the idea.
+ * Once most of it is uncovered, the message it carries appears.
  */
-export function Reveal({ photo, hidden, alt }: Props) {
+export function Reveal({ photo, hidden, alt, message }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [uncovered, setUncovered] = useState(0);
+  const [found, setFound] = useState(false);
+  const lastMeasure = useRef(0);
+
+  /** How much of the photo is wiped away, from a sparse sample of the canvas. */
+  const measure = (force = false) => {
+    const now = performance.now();
+    if (!force && now - lastMeasure.current < 120) return;
+    lastMeasure.current = now;
+    const c = canvas.current;
+    if (!c) return;
+    const px = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let clear = 0;
+    let n = 0;
+    for (let i = 3; i < px.length; i += 4 * 7) {
+      n++;
+      if (px[i] < 128) clear++;
+    }
+    const share = clear / n;
+    setUncovered(share);
+    if (share >= FOUND_AT) setFound(true);
+  };
   const last = useRef<[number, number] | null>(null);
   const img = useRef<HTMLImageElement | null>(null);
 
@@ -107,12 +133,24 @@ export function Reveal({ photo, hidden, alt }: Props) {
             brush(...at(e));
           }}
           onPointerMove={(e) => {
-            if (e.buttons) brush(...at(e));
+            if (!e.buttons) return;
+            brush(...at(e));
+            measure();
           }}
-          onPointerUp={() => (last.current = null)}
+          onPointerUp={() => {
+            last.current = null;
+            measure(true);
+          }}
           onPointerLeave={() => (last.current = null)}
         />
-        {!touched && ready && <span className="reveal-hint">Drag across the photo</span>}
+        {ready && !found && (
+          <span className="reveal-hint" aria-hidden="true">
+            {touched ? `Keep going: ${Math.round(Math.min(uncovered / FOUND_AT, 0.99) * 100)}% of the way` : "Drag across the photo to find the message"}
+          </span>
+        )}
+        <div className="reveal-found" role="status">
+          {found && <div className="reveal-letter">{message}</div>}
+        </div>
       </div>
       <figcaption className="reveal-tools">
         <button
@@ -122,6 +160,8 @@ export function Reveal({ photo, hidden, alt }: Props) {
             const c = canvas.current!;
             c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
             setTouched(true);
+            setUncovered(1);
+            setFound(true);
           }}
         >
           Show all of it
@@ -132,6 +172,9 @@ export function Reveal({ photo, hidden, alt }: Props) {
           onClick={() => {
             cover();
             last.current = null;
+            setUncovered(0);
+            setFound(false);
+            setTouched(false);
           }}
         >
           Cover it again

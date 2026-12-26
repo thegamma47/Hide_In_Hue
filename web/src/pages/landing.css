@@ -208,6 +208,37 @@
   font-size: var(--step--1);
   pointer-events: none;
 }
+.reveal-found {
+  position: absolute;
+  inset: auto 1rem 1rem 1rem;
+  display: grid;
+  justify-items: start;
+  pointer-events: none;
+}
+.reveal-letter {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 30rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--r-m);
+  background: #fbf8f2;
+  color: #1d1a15;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+  animation: develop 900ms ease-out;
+}
+.reveal-letter-label {
+  color: #645c50;
+  font-size: var(--step--1);
+}
+.reveal-letter-text {
+  font: 400 1.6rem / 1.25 var(--serif);
+  letter-spacing: -0.01em;
+}
+.reveal-letter-note {
+  color: #645c50;
+  font-size: var(--step--1);
+}
 .reveal-tools {
   display: flex;
   gap: 1.5rem;
@@ -340,6 +371,14 @@
   .c5,
   .c6 {
     display: none;
+  }
+  .reveal-found {
+    position: static;
+    padding: 0.75rem;
+    background: var(--stage);
+  }
+  .reveal-letter-text {
+    font-size: 1.25rem;
   }
   .reveal-band,
   .privacy {
