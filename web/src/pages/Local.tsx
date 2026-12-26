@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes } from "react-router-dom";
 import { download } from "../api";
 import { HideForm } from "../components/HideForm";
 import { Logo } from "../components/Logo";
+import { ThemeToggle } from "../components/ThemeToggle";
 import type { Hidden } from "../engine/client";
 import { OpenImage } from "./OpenImage";
 
@@ -20,7 +21,8 @@ export function Local({ signedIn }: { signedIn: boolean }) {
           <NavLink to="/local/open">Open a picture</NavLink>
         </nav>
         <div className="topbar-end">
-          <Link to="/" className="link">{signedIn ? "Back to inbox" : "Log in"}</Link>
+          <ThemeToggle />
+          <Link to={signedIn ? "/" : "/login"} className="link">{signedIn ? "Back to inbox" : "Log in"}</Link>
         </div>
       </header>
       <p className="notice">

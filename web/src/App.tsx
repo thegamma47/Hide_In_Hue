@@ -5,7 +5,9 @@ import { Logo } from "./components/Logo";
 import { Admin } from "./pages/Admin";
 import { Compose } from "./pages/Compose";
 import { Local } from "./pages/Local";
+import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { MessageList } from "./pages/MessageList";
 import { MessageView } from "./pages/MessageView";
 import { OpenImage } from "./pages/OpenImage";
@@ -20,8 +22,11 @@ export function App() {
   if (!user) {
     return (
       <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login mode="login" />} />
+        <Route path="/signup" element={<Login mode="signup" />} />
         <Route path="/local/*" element={<Local signedIn={false} />} />
-        <Route path="*" element={<Login />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
@@ -65,6 +70,7 @@ function Shell({ admin, email, onLogout }: { admin: boolean; email: string; onLo
           {admin && <NavLink to="/admin">People</NavLink>}
         </nav>
         <div className="topbar-end">
+          <ThemeToggle />
           <NavLink to="/new" className="button primary">New message</NavLink>
           <button className="link" onClick={onLogout} title={email}>
             Log out

@@ -21,7 +21,13 @@ New messages show as a count on Inbox and in the tab title, with a pop-up when o
 optional desktop notifications (`src/notify.tsx`). The app checks every 8 seconds, and right away
 when the tab comes back into view.
 
-Screens: log in or create an account, unlock on a new device, inbox, sent, new message (picture,
+Design: warm paper, Newsreader for headlines and Schibsted Grotesk for the interface; light by
+default with a dark mode (`src/theme.ts`). Signed-out visitors land on `/`, a landing page whose
+drag-to-reveal demo (`src/components/Reveal.tsx`) uncovers the real map of pixels that changed when a
+message was hidden in the photo. Its pictures are made by `scripts/make_landing_assets.py` from CC0
+and public-domain photos.
+
+Screens: landing page, log in (`/login`) or create an account (`/signup`), unlock on a new device, inbox, sent, new message (picture,
 mode, text or file, optional passphrase), message (open, download picture, delete), open an image received
 elsewhere, people (admins only), and `/local`: hide or open a picture without an account, with
 nothing uploaded.

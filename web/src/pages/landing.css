@@ -1,0 +1,366 @@
+/* Landing page. Shares the tokens in styles.css. */
+
+.landing {
+  --gutter: clamp(1rem, 4vw, 3rem);
+  background:
+    radial-gradient(40rem 28rem at 12% 8%, var(--glow-2), transparent 70%),
+    radial-gradient(46rem 34rem at 78% 30%, var(--glow-1), transparent 70%),
+    var(--fog);
+  background-repeat: no-repeat;
+}
+.landing section {
+  padding: clamp(4rem, 10vw, 8rem) var(--gutter);
+}
+.landing h2 {
+  font-size: var(--step-3);
+  max-width: 18ch;
+}
+
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 0.8rem var(--gutter);
+  background: color-mix(in srgb, var(--fog) 80%, transparent);
+  backdrop-filter: blur(10px);
+}
+.site-head nav {
+  display: flex;
+  gap: 1.75rem;
+}
+.site-head nav a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.site-head nav a:hover {
+  color: var(--ink);
+}
+.site-head-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+/* ---------- hero ---------- */
+
+.landing .hero {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: calc(100vh - 4.25rem);
+  padding-top: clamp(2rem, 6vw, 4rem);
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+}
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1.75rem;
+  max-width: 44rem;
+}
+.hero h1 {
+  font-size: var(--step-4);
+  font-weight: 350;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+.hero-copy p {
+  max-width: 34ch;
+  color: var(--ink-2);
+  font-size: var(--step-1);
+}
+
+.hero-cards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.card {
+  position: absolute;
+  object-fit: cover;
+  border-radius: var(--r-s);
+  border: 6px solid var(--paper);
+  box-shadow: var(--shadow);
+  animation: card-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.c1 {
+  top: 6%;
+  right: 30%;
+  width: clamp(6rem, 11vw, 10rem);
+  aspect-ratio: 4 / 5;
+  rotate: -4deg;
+  animation-delay: 0ms;
+}
+.c2 {
+  top: 14%;
+  right: 4%;
+  width: clamp(9rem, 19vw, 17rem);
+  aspect-ratio: 3 / 2;
+  rotate: 3deg;
+  animation-delay: 90ms;
+}
+.c3 {
+  top: 42%;
+  right: 20%;
+  width: clamp(6.5rem, 12vw, 11rem);
+  aspect-ratio: 2 / 3;
+  rotate: -2deg;
+  animation-delay: 180ms;
+}
+.c4 {
+  bottom: 9%;
+  right: 3%;
+  width: clamp(8rem, 15vw, 13rem);
+  aspect-ratio: 1;
+  rotate: 5deg;
+  animation-delay: 270ms;
+}
+.c5 {
+  bottom: 6%;
+  right: 38%;
+  width: clamp(5.5rem, 9vw, 8.5rem);
+  aspect-ratio: 1;
+  rotate: 2deg;
+  animation-delay: 360ms;
+}
+.c6 {
+  top: 36%;
+  right: 37%;
+  width: clamp(4rem, 6vw, 5.5rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  rotate: 0deg;
+  animation-delay: 450ms;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+
+/* ---------- reveal ---------- */
+
+.reveal-band {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  background: var(--stage);
+  color: var(--on-stage);
+}
+.reveal-copy {
+  display: grid;
+  gap: 1.5rem;
+}
+.reveal-copy p {
+  color: var(--on-stage-2);
+  font-size: var(--step-1);
+  max-width: 38ch;
+}
+.reveal-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+  margin: 0.5rem 0 0;
+}
+.reveal-figures dt {
+  font: 400 var(--step-3) / 1 var(--serif);
+  letter-spacing: -0.02em;
+}
+.reveal-figures dd {
+  margin: 0.35rem 0 0;
+  color: var(--on-stage-2);
+  font-size: var(--step--1);
+}
+.reveal {
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.reveal-frame {
+  position: relative;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: #000 center / cover no-repeat;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+}
+.reveal-frame canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  cursor: crosshair;
+  touch-action: none;
+}
+.reveal-hint {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--pill);
+  background: rgb(20 18 14 / 0.72);
+  color: #f4eee3;
+  font-size: var(--step--1);
+  pointer-events: none;
+}
+.reveal-tools {
+  display: flex;
+  gap: 1.5rem;
+}
+.reveal-tools .link {
+  color: var(--on-stage-2);
+  font-size: var(--step--1);
+  font-weight: 400;
+}
+
+/* ---------- how it works ---------- */
+
+.how {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4rem);
+}
+.how ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.5rem, 4vw, 3rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.how li {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ink);
+}
+.how-n {
+  font: 400 var(--step-3) / 1 var(--serif);
+  color: var(--ink-2);
+}
+.how h3 {
+  font-size: var(--step-2);
+}
+.how li p {
+  color: var(--ink-2);
+}
+
+/* ---------- privacy ---------- */
+
+.privacy {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  border-top: 1px solid var(--line);
+}
+.privacy-head {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+.privacy-head p {
+  color: var(--ink-2);
+  font-size: var(--step-1);
+  max-width: 32ch;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.25rem 2.5rem;
+  margin: 0;
+}
+.facts dt {
+  font: 400 1.5rem / 1.15 var(--serif);
+  letter-spacing: -0.01em;
+}
+.facts dd {
+  margin: 0.5rem 0 0;
+  color: var(--ink-2);
+}
+
+/* ---------- closing and footer ---------- */
+
+.closing {
+  display: grid;
+  justify-items: start;
+  gap: 2rem;
+  border-top: 1px solid var(--line);
+}
+.closing h2 {
+  font-size: var(--step-4);
+  font-weight: 350;
+  letter-spacing: -0.04em;
+}
+.site-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem var(--gutter) 2rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+.brand.small {
+  font-size: 1.05rem;
+}
+
+/* ---------- small screens ---------- */
+
+@media (max-width: 900px) {
+  .site-head nav {
+    display: none;
+  }
+  .landing .hero {
+    min-height: 0;
+    align-items: start;
+  }
+  .hero-cards {
+    position: relative;
+    inset: auto;
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    padding: 0.5rem 0.25rem;
+    overflow: hidden;
+  }
+  .card {
+    position: static;
+    flex: none;
+    width: 7rem !important;
+    height: 8.5rem;
+    border-width: 4px;
+  }
+  .c5,
+  .c6 {
+    display: none;
+  }
+  .reveal-band,
+  .privacy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .how ol,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .site-head {
+    gap: 0.75rem;
+  }
+  .site-head-end {
+    gap: 0.6rem;
+  }
+  .site-head-end .link {
+    display: none;
+  }
+  .site-head .brand {
+    font-size: 1.15rem;
+  }
+}

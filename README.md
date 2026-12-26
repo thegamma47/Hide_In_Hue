@@ -59,7 +59,7 @@ hideinhue extract stego.png
    - ~~End-to-end keys: no passphrase to share~~ done
    - ~~Simpler hiding choices~~ done
    - ~~New-message notifications~~ done
-   - New design: landing page with a drag-to-reveal demo, sign-up, app screens, dark mode
+   - ~~New design: landing page with a drag-to-reveal demo, sign-up, app screens, dark mode~~ done
 
 Next ideas are in the report's [limitations and future work](docs/report.md#8-limitations-and-future-work):
 surviving crops and resizing, stronger detectors (SRM, SRNet) on standard datasets, and a JPEG-domain
