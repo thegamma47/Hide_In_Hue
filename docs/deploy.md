@@ -15,7 +15,7 @@ HTTPS at `https://<name>.onrender.com`.
 - A free service sleeps after a while without visitors; the first visit then takes about half a
   minute. Render's free databases also expire after a set time, so move to a paid database before
   relying on it.
-- To make yourself an admin, add `HIH_ADMIN_EMAILS` (for example `["you@example.com"]`) in the
+- To make yourself an admin, add `HIH_ADMIN_EMAILS` (your email; several can be separated by commas) in the
   service's Environment settings, then sign up with that email.
 
 The rest of this guide is for running everything on a server of your own.
