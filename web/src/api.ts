@@ -72,6 +72,8 @@ export const api = {
 
   inbox: () => request<Message[]>("/api/messages/inbox"),
   sent: () => request<Message[]>("/api/messages/sent"),
+  unread: () =>
+    request<{ count: number; latest: { id: string; sender_name: string; created_at: string }[] }>("/api/messages/unread"),
   message: (id: string) => request<Message>(`/api/messages/${id}`),
   imageUrl: (id: string) => `/api/messages/${id}/image`,
   image: async (id: string) => {

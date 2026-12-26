@@ -132,3 +132,22 @@ def test_old_database_gains_new_columns(tmp_path, monkeypatch):
         cols = {r[1] for r in c.execute(text("PRAGMA table_info(users)"))}
         assert {"public_key", "key_box"} <= cols
         assert c.execute(text("SELECT public_key FROM users")).scalar() is None
+
+
+def test_unread_counts_unopened_received_messages(app):
+    kim, _ = register(app, "kim@example.com", "Kim", new_keys())
+    lee, _ = register(app, "lee@example.com", "Lee", new_keys())
+    assert lee.get("/api/messages/unread").json() == {"count": 0, "latest": []}
+
+    boxes = {"recipient_box": b64(os.urandom(125)), "sender_box": b64(os.urandom(125))}
+    first = send(kim, "lee@example.com", **boxes).json()
+    second = send(kim, "lee@example.com", **boxes).json()
+    got = lee.get("/api/messages/unread").json()
+    assert got["count"] == 2
+    assert [m["id"] for m in got["latest"]] == [second["id"], first["id"]]
+    assert got["latest"][0]["sender_name"] == "Kim"
+    assert kim.get("/api/messages/unread").json()["count"] == 0  # sent messages don't count
+
+    lee.post(f"/api/messages/{first['id']}/opened")
+    assert lee.get("/api/messages/unread").json()["count"] == 1
+    assert TestClient(app).get("/api/messages/unread").status_code == 401

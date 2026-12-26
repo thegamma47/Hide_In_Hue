@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, formatDate, MODE_NAMES, type Message } from "../api";
+import { DesktopNotifyOffer, useNotify } from "../notify";
 
 export function MessageList({ box }: { box: "inbox" | "sent" }) {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { inboxVersion } = useNotify();
 
+  useEffect(() => setMessages(null), [box]);
   useEffect(() => {
-    setMessages(null);
+    // Reloads quietly when new mail arrives, keeping the current list on screen meanwhile.
     (box === "inbox" ? api.inbox() : api.sent()).then(setMessages).catch((e) => setError(e.message));
-  }, [box]);
+  }, [box, inboxVersion]);
 
   return (
     <section className="page narrow">
       <h1>{box === "inbox" ? "Inbox" : "Sent"}</h1>
+      {box === "inbox" && <DesktopNotifyOffer />}
       {error && <p className="error" role="alert">{error}</p>}
       {messages === null && !error && <p className="quiet">Loading…</p>}
       {messages?.length === 0 && (

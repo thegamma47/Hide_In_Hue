@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from hideinhue import CapacityError, ExtractError, Payload, embed, extract
@@ -20,7 +20,7 @@ from ..deps import current_user, kdf, rate_limit, server_side_hiding
 from ..images import load_png, read_upload, to_png
 from ..models import Message, User
 from ..payloads import payload_out
-from ..schemas import MessageBox, MessageOut, PassphraseIn, PayloadOut
+from ..schemas import MessageBox, MessageOut, PassphraseIn, PayloadOut, UnreadItem, UnreadOut
 from ..storage import get_storage
 
 router = APIRouter(prefix="/api/messages", tags=["messages"])
@@ -147,6 +147,16 @@ async def send_message(
 def inbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
     q = select(Message).where(Message.recipient_id == user.id).order_by(Message.created_at.desc())
     return db.scalars(q).all()
+
+
+@router.get("/unread", response_model=UnreadOut)
+def unread(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """How many received messages are still unopened, and the newest few. Polled by the web app."""
+    where = (Message.recipient_id == user.id, Message.opened_at.is_(None))
+    count = db.scalar(select(func.count()).select_from(Message).where(*where)) or 0
+    newest = db.scalars(select(Message).where(*where).order_by(Message.created_at.desc()).limit(10)).all()
+    latest = [UnreadItem(id=m.id, sender_name=m.sender.display_name, created_at=m.created_at) for m in newest]
+    return UnreadOut(count=count, latest=latest)
 
 
 @router.get("/sent", response_model=list[MessageOut])

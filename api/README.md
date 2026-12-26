@@ -33,6 +33,7 @@ API docs: http://localhost:8000/docs. Tests: `pytest -q`.
 | GET | `/api/users/key?email=` | Someone's public key, to lock a message for them |
 | POST | `/api/messages/upload` | Deliver a PNG the browser already hid a message in (multipart: `image`, `recipient_email`, `mode`, `psnr_db`, `ssim`, and `recipient_box` + `sender_box` and/or `has_passphrase`) |
 | GET | `/api/messages/inbox`, `/api/messages/sent` | Lists |
+| GET | `/api/messages/unread` | Unopened count and the newest few (id, sender name, time); polled for notifications |
 | GET | `/api/messages/{id}`, `/api/messages/{id}/image` | Details, the stego PNG |
 | POST | `/api/messages/{id}/opened` | The recipient opened it (in their browser) |
 | DELETE | `/api/messages/{id}` | Delete for both people |

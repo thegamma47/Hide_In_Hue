@@ -6,10 +6,12 @@ import { PassphraseForm } from "../components/PassphraseForm";
 import { Revealed } from "../components/Revealed";
 import { engine, STAGE_TEXT, type Payload, type Stage } from "../engine/client";
 import { messagePassphrase, openSecret } from "../keys";
+import { useNotify } from "../notify";
 
 export function MessageView() {
   const { id = "" } = useParams();
   const { user, key } = useAuth();
+  const { refresh } = useNotify();
   const navigate = useNavigate();
   const [message, setMessage] = useState<Message | null>(null);
   const [payload, setPayload] = useState<Payload | null>(null);
@@ -30,7 +32,7 @@ export function MessageView() {
     const secret = box ? messagePassphrase(await openSecret(box, key!, user!.public_key!), extra ?? "") : extra!;
     const { payload } = await engine.open(await api.image(message.id), secret, message.mode, onStage);
     setPayload(payload);
-    if (incoming && !message.opened_at) api.markOpened(message.id).catch(() => {});
+    if (incoming && !message.opened_at) api.markOpened(message.id).then(refresh, () => {});
   };
   const remove = async () => {
     if (!confirm("Delete this message for both of you? This can't be undone.")) return;

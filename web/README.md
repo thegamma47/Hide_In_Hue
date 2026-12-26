@@ -14,6 +14,10 @@ npm run build    # type-checks and builds to dist/
 npm test         # browser engine tests (Node)
 ```
 
+New messages show as a count on Inbox and in the tab title, with a pop-up when one arrives and
+optional desktop notifications (`src/notify.tsx`). The app checks every 8 seconds, and right away
+when the tab comes back into view.
+
 Screens: log in or create an account, unlock on a new device, inbox, sent, new message (picture,
 mode, text or file, optional passphrase), message (open, download picture, delete), open an image received
 elsewhere, people (admins only), and `/local`: hide or open a picture without an account, with

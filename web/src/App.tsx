@@ -1,5 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
+import { NotifyProvider, useNotify } from "./notify";
 import { Logo } from "./components/Logo";
 import { Admin } from "./pages/Admin";
 import { Compose } from "./pages/Compose";
@@ -40,6 +41,15 @@ export function App() {
   };
 
   return (
+    <NotifyProvider>
+      <Shell admin={user.role === "admin"} email={user.email} onLogout={logout} />
+    </NotifyProvider>
+  );
+}
+
+function Shell({ admin, email, onLogout }: { admin: boolean; email: string; onLogout: () => void }) {
+  const { unread } = useNotify();
+  return (
     <div className="shell">
       <header className="topbar">
         <NavLink to="/" className="brand" aria-label="Hide In Hue, inbox">
@@ -47,14 +57,16 @@ export function App() {
           <span>Hide In Hue</span>
         </NavLink>
         <nav aria-label="Main">
-          <NavLink to="/" end>Inbox</NavLink>
+          <NavLink to="/" end aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}>
+            Inbox{unread > 0 && <span className="badge" aria-hidden="true">{unread}</span>}
+          </NavLink>
           <NavLink to="/sent">Sent</NavLink>
           <NavLink to="/open">Open an image</NavLink>
-          {user.role === "admin" && <NavLink to="/admin">People</NavLink>}
+          {admin && <NavLink to="/admin">People</NavLink>}
         </nav>
         <div className="topbar-end">
           <NavLink to="/new" className="button primary">New message</NavLink>
-          <button className="link" onClick={logout} title={user.email}>
+          <button className="link" onClick={onLogout} title={email}>
             Log out
           </button>
         </div>
@@ -66,7 +78,7 @@ export function App() {
           <Route path="/new" element={<Compose />} />
           <Route path="/m/:id" element={<MessageView />} />
           <Route path="/open" element={<OpenImage />} />
-          <Route path="/admin" element={user.role === "admin" ? <Admin /> : <Navigate to="/" />} />
+          <Route path="/admin" element={admin ? <Admin /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

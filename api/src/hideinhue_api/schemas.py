@@ -131,6 +131,17 @@ class MessageOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class UnreadItem(BaseModel):
+    id: str
+    sender_name: str
+    created_at: datetime
+
+
+class UnreadOut(BaseModel):
+    count: int
+    latest: list[UnreadItem]
+
+
 class ModeCapacity(BaseModel):
     mode: str
     description: str
