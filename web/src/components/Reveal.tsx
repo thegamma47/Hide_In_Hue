@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-type Props = { photo: string; hidden: string; alt: string; message: ReactNode };
+type Props = {
+  photo: string;
+  hidden: string;
+  alt: string;
+  /** The hidden message, one string per line, drawn out of the pixels once found. */
+  lines: string[];
+  /** A short note shown under the photo once the message is found. */
+  note: ReactNode;
+};
 
 /** Share of the photo that has to be wiped away before the message shows. */
 const FOUND_AT = 0.6;
@@ -9,10 +17,12 @@ const FOUND_AT = 0.6;
  * Drag across the photo to wipe it away and show what it carries underneath.
  * The photo is drawn on a canvas; strokes erase it, uncovering the image below.
  * The first time it scrolls into view it draws one stroke by itself, to show the idea.
- * Once most of it is uncovered, the message it carries appears.
+ * Once most of it is uncovered, the message condenses out of the pixels themselves:
+ * the noise fades back and the letters are made of the same changed pixels, at full strength.
  */
-export function Reveal({ photo, hidden, alt, message }: Props) {
+export function Reveal({ photo, hidden, alt, lines, note }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const words = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [touched, setTouched] = useState(false);
   const [uncovered, setUncovered] = useState(0);
@@ -113,6 +123,74 @@ export function Reveal({ photo, hidden, alt, message }: Props) {
     return () => io.disconnect();
   }, [ready]);
 
+  // Draw the words out of the changed-pixel map, at twice its size so each pixel reads as a grain.
+  useEffect(() => {
+    if (!found || !words.current) return;
+    const c = words.current;
+    let live = true;
+    const map = new Image();
+    map.src = hidden;
+    Promise.all([map.decode(), document.fonts.load('400 100px "Newsreader Variable"').catch(() => [])]).then(() => {
+      if (!live) return;
+      const W = map.naturalWidth * 2;
+      const H = map.naturalHeight * 2;
+      c.width = W;
+      c.height = H;
+      const layer = () => {
+        const l = document.createElement("canvas");
+        l.width = W;
+        l.height = H;
+        const lx = l.getContext("2d")!;
+        lx.imageSmoothingEnabled = false;
+        return [l, lx] as const;
+      };
+      const size = Math.round(W * 0.062);
+      const lh = size * 1.12;
+      const top = H / 2 - (lh * (lines.length - 1)) / 2;
+      const write = (ctx: CanvasRenderingContext2D) => {
+        ctx.font = `400 ${size}px "Newsreader Variable", Georgia, serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        lines.forEach((l, i) => ctx.fillText(l, W / 2, top + i * lh));
+      };
+
+      const x = c.getContext("2d")!;
+      x.imageSmoothingEnabled = false;
+      // The noise, faded back.
+      x.fillStyle = "#000";
+      x.fillRect(0, 0, W, H);
+      x.globalAlpha = 0.5;
+      x.drawImage(map, 0, 0, W, H);
+      x.globalAlpha = 1;
+      // A faint warm glow behind the words.
+      x.save();
+      x.shadowColor = "rgba(227,166,47,.5)";
+      x.shadowBlur = W * 0.028;
+      x.fillStyle = "rgba(227,166,47,.14)";
+      write(x);
+      x.restore();
+      // The letters: the same pixels, brightened, kept only inside the words.
+      const [mask, mx] = layer();
+      mx.fillStyle = "#fff";
+      write(mx);
+      const [bright, bx] = layer();
+      bx.drawImage(map, 0, 0, W, H);
+      bx.globalCompositeOperation = "lighter";
+      bx.drawImage(map, 0, 0, W, H);
+      bx.drawImage(map, 0, 0, W, H);
+      bx.fillStyle = "rgba(244,238,227,0.22)";
+      bx.fillRect(0, 0, W, H);
+      bx.globalCompositeOperation = "destination-in";
+      bx.drawImage(mask, 0, 0);
+      x.drawImage(bright, 0, 0);
+      c.classList.add("shown");
+    });
+    return () => {
+      live = false;
+      c.classList.remove("shown");
+    };
+  }, [found, hidden, lines]);
+
   const at = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
     const c = canvas.current!;
     const b = c.getBoundingClientRect();
@@ -148,9 +226,10 @@ export function Reveal({ photo, hidden, alt, message }: Props) {
             {touched ? `Keep going: ${Math.round(Math.min(uncovered / FOUND_AT, 0.99) * 100)}% of the way` : "Drag across the photo to find the message"}
           </span>
         )}
-        <div className="reveal-found" role="status">
-          {found && <div className="reveal-letter">{message}</div>}
-        </div>
+        {found && <canvas ref={words} className="reveal-words" aria-hidden="true" />}
+        <p className="visually-hidden" role="status">
+          {found ? `Found in the photo: ${lines.join(" ")}` : ""}
+        </p>
       </div>
       <figcaption className="reveal-tools">
         <button
@@ -179,6 +258,7 @@ export function Reveal({ photo, hidden, alt, message }: Props) {
         >
           Cover it again
         </button>
+        {found && <span className="reveal-note">{note}</span>}
       </figcaption>
     </figure>
   );

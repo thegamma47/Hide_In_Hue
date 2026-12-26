@@ -13,6 +13,8 @@ const CARDS = [
   { src: "/landing/colour.webp", cls: "c6" },
 ];
 
+const REVEAL_LINES = ["Meet me at the north gate at six.", "Bring the blue folder", "and tell no one."];
+
 const STEPS = [
   { title: "Choose a photo", text: "Any picture you already have. It doesn't leave your device until the message is locked inside it." },
   { title: "Write to someone", text: "Type a message or attach a file, and pick who it's for. There's no passphrase to make up or pass on." },
@@ -105,17 +107,8 @@ export function Landing() {
             photo="/landing/reveal-photo.webp"
             hidden="/landing/reveal-hidden.webp"
             alt="A photo of an espresso. Dragging across it uncovers a map of the pixels that changed to hide a message."
-            message={
-              <>
-                <p className="reveal-letter-label">Found in the photo</p>
-                <p className="reveal-letter-text">
-                  Meet me at the north gate at six. Bring the blue folder and tell no one.
-                </p>
-                <p className="reveal-letter-note">
-                  The same note, repeated to fill 66,000 characters. Only the right key turns those pixels back into words.
-                </p>
-              </>
-            }
+            lines={REVEAL_LINES}
+            note="The same note, repeated to fill 66,000 characters. Only the right key turns those pixels back into words."
           />
         </section>
 
